@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.7.1";
+const HA_STROM_VERSION = "1.8.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -31,6 +31,9 @@ const P = {
   chevronRight: "M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z",
   pencil: "M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75z",
   chevronLeft: "M15.41 16.58 10.83 12l4.58-4.59L14 6l-6 6 6 6z",
+  chartBar: "M22 21H2V3h2v16h2v-9h4v9h2V6h4v13h2v-5h4z",
+  chartLine: "m16 11.78 4.24-7.33 1.73 1-5.23 9.05-6.51-3.75L5.46 19H22v2H2V3h2v14.54L9.5 8z",
+  chartDonut: "M13 2.05v3.03c3.39.49 6 3.39 6 6.92 0 .9-.18 1.75-.5 2.54l2.62 1.53c.56-1.24.88-2.62.88-4.07 0-5.18-3.95-9.45-9-9.95M12 19a7 7 0 0 1-7-7c0-3.53 2.61-6.43 6-6.92V2.05c-5.06.5-9 4.76-9 9.95a10 10 0 0 0 10 10c3.3 0 6.23-1.61 8.05-4.09l-2.6-1.53A6.89 6.89 0 0 1 12 19",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -506,6 +509,14 @@ header { display:flex; align-items:center; gap:12px; }
 .chart .ph { fill: var(--secondary-text-color, #888); fill-opacity:.2; }
 .chart .ax { fill: var(--secondary-text-color, #888); }
 .chart .gl { stroke: var(--divider-color, rgba(127,127,127,.3)); }
+.chart .pseg { cursor:pointer; transition: opacity .15s; }
+.chart svg.pie.focus path.pseg { opacity:.35; }
+.chart svg.pie.focus path.pseg.hl { opacity:1; }
+.chart g.pseg.hl .lrow { fill: rgba(127,127,127,.12); }
+.chart path.pseg.rest, .chart rect.rest { fill: var(--secondary-text-color, #888); fill-opacity:.4; }
+.chart .pc { fill: var(--primary-text-color); }
+.chart g.pseg:hover .lrow { fill: rgba(127,127,127,.12); }
+.chart .pl { fill: var(--primary-text-color); }
 .tip { position:absolute; pointer-events:none; background: var(--card-background-color, #fff); color: var(--primary-text-color, #111);
   border:1px solid var(--divider-color, rgba(127,127,127,.3)); border-radius:12px; padding:9px 12px; font-size:.82rem; line-height:1.35;
   min-width:170px; white-space:nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.22); z-index:3; display:none; }
@@ -647,6 +658,13 @@ input[type=color] { padding:3px; height:42px; cursor:pointer; }
   border: 1.5px dashed var(--divider-color, rgba(127,127,127,.4)); background:transparent; color: var(--primary-color, #03a9f4); font: inherit; font-weight:600; }
 .warn { grid-column: 1 / -1; font-size:.75rem; color: var(--warning-color, #f59e0b); }
 .opts { display:grid; gap:8px; margin-bottom:12px; }
+div.f { display:flex; flex-direction:column; gap:6px; font-size:.75rem; color: var(--secondary-text-color); font-weight:600; }
+.ctypes { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; }
+.ctype { display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 6px; border-radius:12px; cursor:pointer; color: var(--secondary-text-color);
+  background: var(--card-background-color, #fff); border:1.5px solid var(--divider-color, rgba(127,127,127,.25)); }
+.ctype input { display:none; }
+.ctype span { font-size:.82rem; color: var(--primary-text-color); font-weight:600; }
+.ctype.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
 .opt { display:flex; gap:12px; align-items:flex-start; padding:11px 12px; border-radius:13px; cursor:pointer;
   background: var(--card-background-color, #fff); border:1.5px solid var(--divider-color, rgba(127,127,127,.25)); }
 .opt.on { border-color: var(--primary-color, #03a9f4); }
@@ -1021,20 +1039,24 @@ class HaStromCard extends HTMLElement {
     const n = range.buckets.length;
     this._lastW = Math.round(this._wrap.clientWidth);
     const wide = this._lastW >= 900;
-    const W = Math.max(260, this._chartW || (this._lastW - 64)), H = wide ? 230 : 130, top = 6, bottom = 18;
+    const type = this._settings?.chart_type || "bar";
+    const W = Math.max(260, this._chartW || (this._lastW - 64)), H = type === "pie" ? (wide ? 240 : 180) : wide ? 230 : 130, top = 6, bottom = 18;
     const ch = H - top - bottom;
     const devs = d.devices.filter((x) => x.entity_id);
     const totals = range.buckets.map((_, i) => {
       const devSum = devs.reduce((a, x) => a + x.series[i], 0);
       return hasMain ? Math.max(d.main.series[i], devSum) : devSum;
     });
+    this._chartTotals = totals;
+    if (type === "pie") return this._renderPie(d, hasMain, W, H);
     const max = Math.max(...totals, 0.001);
     const gutter = 52;
     const slot = (W - gutter) / n;
     const bw = Math.max(2, Math.min(slot * 0.62, wide ? 46 : 28));
     const now = Date.now();
     let cols = "";
-    range.buckets.forEach((b, i) => {
+    if (type === "line") cols = this._renderLine(d, devs, totals, { W, H, top, ch, slot, max, now: Date.now(), wide });
+    else range.buckets.forEach((b, i) => {
       const x = i * slot + (slot - bw) / 2;
       const future = b.start > now;
       let y = top + ch;
@@ -1082,8 +1104,93 @@ class HaStromCard extends HTMLElement {
       return `<line x1="0" x2="${W - gutter + 4}" y1="${y}" y2="${y}" class="gl" stroke-dasharray="3 4"/>
         <text x="${W}" y="${y + 3.5}" text-anchor="end" font-size="10" class="ax" opacity=".8">${fmtKwh(max * f)} kWh</text>`;
     }).join("");
-    this._chartTotals = totals;
     return `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px">${grid}${cols}${labels}</svg>`;
+  }
+
+  /* Liniendiagramm: Gesamt als Linie mit Fläche, dazu die größten Geräte */
+  _renderLine(d, devs, totals, g) {
+    const { H, top, ch, slot, max, now, wide } = g;
+    const buckets = d.range.buckets;
+    const cx = (i) => i * slot + slot / 2;
+    const cy = (v) => top + ch - (v / max) * ch;
+    const upto = buckets.filter((b) => b.start <= now).length; // vergangene + aktuelle
+    let out = "";
+    // Trefferflächen für den Tooltip
+    buckets.forEach((b, i) => {
+      out += `<g class="col" data-i="${i}"><rect class="bg" x="${i * slot}" y="0" width="${slot}" height="${H - 18}" fill="transparent" rx="6"/></g>`;
+    });
+    if (upto < 1) return out;
+    const pts = (arr) => arr.slice(0, upto).map((v, i) => `${cx(i).toFixed(1)},${cy(v).toFixed(1)}`);
+    const path = (arr) => {
+      const p = pts(arr);
+      return p.length === 1 ? `M${p[0]} l0.01,0` : `M${p.join(" L")}`;
+    };
+    // größte Geräte als dünne Linien
+    const topDevs = [...devs].filter((x) => x.total > 0).sort((a, b) => b.total - a.total).slice(0, 6);
+    for (const dv of topDevs) {
+      out += `<path d="${path(dv.series)}" fill="none" stroke="${esc(dv.color || "#7c5cff")}" stroke-width="${wide ? 2 : 1.6}" stroke-linejoin="round" stroke-linecap="round" opacity=".9" pointer-events="none"/>`;
+    }
+    // Gesamt mit Fläche
+    const tp = pts(totals);
+    const base = (top + ch).toFixed(1);
+    const area = `M${cx(0).toFixed(1)},${base} L${tp.join(" L")} L${cx(upto - 1).toFixed(1)},${base} Z`;
+    out = `<defs><linearGradient id="hsArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".28"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs>
+      <path d="${area}" fill="url(#hsArea)" pointer-events="none"/>` + out
+      + `<path d="${path(totals)}" fill="none" stroke="#f59e0b" stroke-width="${wide ? 3 : 2.4}" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+    if (upto <= 40) out += tp.map((p) => { const [x, y] = p.split(","); return `<circle cx="${x}" cy="${y}" r="${wide ? 3.2 : 2.4}" fill="var(--card-background-color, #fff)" stroke="#f59e0b" stroke-width="1.6" pointer-events="none"/>`; }).join("");
+    return out;
+  }
+
+  /* Tortendiagramm (Ring): Anteile im gewählten Zeitraum */
+  _renderPie(d, hasMain, W, H) {
+    const devs = d.devices.filter((x) => x.entity_id && x.total > 0).map((x) => ({ name: x.name || x.entity_id, color: x.color || "#7c5cff", v: x.total }));
+    const total = hasMain ? d.main.total : devs.reduce((a, x) => a + x.v, 0);
+    if (hasMain) {
+      const rest = Math.max(0, total - devs.reduce((a, x) => a + x.v, 0));
+      if (rest > 0.0005) devs.push({ name: "Sonstige", rest: true, v: rest });
+    }
+    const items = devs.sort((a, b) => b.v - a.v);
+    this._pieItems = items;
+    const sum = items.reduce((a, x) => a + x.v, 0);
+    const R = H / 2 - 6, r = R * 0.6;
+    const legendW = Math.min(320, Math.max(140, W - 2 * R - 36));
+    const groupW = 2 * R + 28 + legendW;
+    const cx = Math.max(4, (W - groupW) / 2) + R, cy = H / 2;
+    if (sum <= 0) return `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px"><circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" class="gl" stroke-width="${R - r}"/>
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" class="ax">keine Daten</text></svg>`;
+    const pt = (a, rad) => `${(cx + rad * Math.sin(a)).toFixed(2)},${(cy - rad * Math.cos(a)).toFixed(2)}`;
+    let a0 = 0, segs = "";
+    items.forEach((it, k) => {
+      const frac = it.v / sum;
+      const a1 = a0 + frac * Math.PI * 2;
+      const gap = items.length > 1 ? Math.min(0.012, frac * 0.3) : 0;
+      const s0 = a0 + gap, s1 = Math.max(s0 + 0.0001, a1 - gap);
+      const large = s1 - s0 > Math.PI ? 1 : 0;
+      const fill = it.rest ? "" : `fill="${esc(it.color)}"`;
+      const cls = it.rest ? "pseg rest" : "pseg";
+      segs += frac >= 0.9999
+        ? `<path class="${cls}" data-k="${k}" ${fill} fill-rule="evenodd" d="M${cx - R},${cy} a${R},${R} 0 1,0 ${2 * R},0 a${R},${R} 0 1,0 ${-2 * R},0 M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0"/>`
+        : `<path class="${cls}" data-k="${k}" ${fill} d="M${pt(s0, R)} A${R},${R} 0 ${large},1 ${pt(s1, R)} L${pt(s1, r)} A${r},${r} 0 ${large},0 ${pt(s0, r)} Z"/>`;
+      a0 = a1;
+    });
+    const center = `<text x="${cx}" y="${cy + 2}" text-anchor="middle" font-size="${H > 200 ? 26 : 20}" font-weight="750" class="pc">${fmtKwh(total)}</text>
+      <text x="${cx}" y="${cy + (H > 200 ? 22 : 18)}" text-anchor="middle" font-size="11" class="ax">kWh</text>`;
+    // Legende
+    const lx = cx + R + 28, rowH = H > 200 ? 22 : 18, px = Math.min(W - 4, lx + legendW);
+    const maxRows = Math.max(1, Math.floor((H - 8) / rowH));
+    const shown = items.length > maxRows ? items.slice(0, maxRows - 1) : items;
+    const ly0 = cy - ((shown.length + (items.length > shown.length ? 1 : 0)) * rowH) / 2 + rowH / 2;
+    const nameW = Math.max(60, px - lx - 70);
+    let legend = shown.map((it, k) => {
+      const y = ly0 + k * rowH;
+      const pct = (it.v / sum) * 100;
+      const name = it.name.length * 6.4 > nameW ? it.name.slice(0, Math.max(4, Math.floor(nameW / 6.4) - 1)) + "…" : it.name;
+      return `<g class="pseg" data-k="${k}"><rect x="${lx - 4}" y="${y - rowH / 2}" width="${px - lx + 8}" height="${rowH}" rx="5" fill="transparent" class="lrow"/><rect x="${lx}" y="${y - 5.5}" width="11" height="11" rx="3" ${it.rest ? `class="rest"` : `fill="${esc(it.color)}"`}/>
+        <text x="${lx + 18}" y="${y + 4}" font-size="12" class="pl">${esc(name)}</text>
+        <text x="${px}" y="${y + 4}" font-size="12" text-anchor="end" class="ax">${fmtNum(pct, pct < 10 ? 1 : 0)} %</text></g>`;
+    }).join("");
+    if (items.length > shown.length) legend += `<text x="${lx + 18}" y="${ly0 + shown.length * rowH + 4}" font-size="11" class="ax">+ ${items.length - shown.length} weitere</text>`;
+    return `<svg class="pie" viewBox="0 0 ${W} ${H}" style="height:${H}px">${segs}${center}${legend}</svg>`;
   }
 
   _bucketLabel(range, i) {
@@ -1094,6 +1201,8 @@ class HaStromCard extends HTMLElement {
   }
 
   _onHover(ev) {
+    const seg = ev.target?.closest?.(".pseg");
+    if (seg && this._pieItems && this._data) return this._pieTip(seg);
     const col = ev.target?.closest?.(".col");
     const tip = this.shadowRoot.querySelector(".tip");
     if (!col || !tip || !this._data) return this._hideTip();
@@ -1127,9 +1236,34 @@ class HaStromCard extends HTMLElement {
     tip.style.left = `${left}px`;
     tip.style.top = `${Math.min(0, cr.height - th)}px`;
   }
+  _pieTip(seg) {
+    const tip = this.shadowRoot.querySelector(".tip");
+    const it = this._pieItems[Number(seg.dataset.k)];
+    if (!tip || !it) return;
+    const sum = this._pieItems.reduce((a, x) => a + x.v, 0);
+    const price = (Number(this._settings.price_ct) || 0) / 100;
+    tip.innerHTML = `<div class="th"><i class="${it.rest ? "r" : ""}" style="${it.rest ? "" : `background:${esc(it.color)}`};margin-right:6px"></i>${esc(it.name)}</div>
+      <div class="tr"><span>${fmtNum((it.v / sum) * 100, 1)} % Anteil</span><span><b>${fmtKwh(it.v)} kWh</b> · ${fmtEur(it.v * price)}</span></div>`;
+    const svg = seg.closest("svg");
+    svg.classList.add("focus");
+    svg.querySelectorAll(".pseg").forEach((e) => e.classList.toggle("hl", e.dataset.k === seg.dataset.k));
+    const chart = this.shadowRoot.querySelector(".chart");
+    const cr = chart.getBoundingClientRect(), br = seg.getBoundingClientRect();
+    tip.style.display = "block";
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = br.left - cr.left + br.width / 2 - tw / 2;
+    left = Math.max(0, Math.min(cr.width - tw, left));
+    let top = br.top - cr.top - th - 6;
+    if (top < -6) top = br.bottom - cr.top + 6;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.min(top, cr.height - th)}px`;
+  }
+
   _hideTip() {
     const tip = this.shadowRoot?.querySelector(".tip");
     if (tip) tip.style.display = "none";
+    const svg = this.shadowRoot?.querySelector("svg.pie.focus");
+    if (svg) { svg.classList.remove("focus"); svg.querySelectorAll(".hl").forEach((e) => e.classList.remove("hl")); }
   }
 
   _renderDevices(d, price, hasMain) {
@@ -1211,7 +1345,7 @@ class HaStromCard extends HTMLElement {
 /* ------------------------------------------------------------------ */
 const DEFAULTS = {
   title: "Stromverbrauch", total_source: "meter", main_sensors: [], main_power_sensor: "",
-  price_ct: 35, base_fee_month: 0, filter_enabled: true, max_device_kw: 3.7, max_main_kw: 15, devices: [],
+  price_ct: 35, base_fee_month: 0, chart_type: "bar", filter_enabled: true, max_device_kw: 3.7, max_main_kw: 15, devices: [],
 };
 function normalizeSettings(s) {
   const o = { ...DEFAULTS, ...(s || {}) };
@@ -1356,7 +1490,11 @@ class HaStromSettingsDialog extends HTMLElement {
         <label class="f">Titel der Karte<input data-path="title" value="${esc(s.title)}"></label>
         <label class="f">Strompreis<div class="suffix"><input type="number" step="0.01" min="0" data-path="price_ct" data-num="1" value="${esc(s.price_ct)}"><span>ct/kWh</span></div></label>
         <label class="f">Grundgebühr (optional)<div class="suffix"><input type="number" step="0.01" min="0" data-path="base_fee_month" data-num="1" value="${esc(s.base_fee_month)}"><span>€/Monat</span></div></label>
-      </div>`;
+      </div>
+      <div class="f" style="margin-top:12px">Diagramm oben
+        <div class="ctypes">${[["bar", P.chartBar, "Balken"], ["line", P.chartLine, "Linie"], ["pie", P.chartDonut, "Torte"]].map(([k, ic, l]) => `
+          <label class="ctype ${(s.chart_type || "bar") === k ? "on" : ""}"><input type="radio" name="ctype" data-path="chart_type" value="${k}" ${(s.chart_type || "bar") === k ? "checked" : ""}>${svgIcon(ic, 26)}<span>${l}</span></label>`).join("")}
+        </div></div>`;
 
     // Quelle Gesamtverbrauch
     const gridIds = prefsGridSensors(this._prefs);
@@ -1587,7 +1725,7 @@ class HaStromSettingsDialog extends HTMLElement {
       const d = this.settings.devices[Number(path.split(".")[1])];
       if (!d.name && v) d.name = friendly(this.hass, v);
       this._render();
-    } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || path === "total_source" || path === "filter_enabled")) {
+    } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || path === "total_source" || path === "filter_enabled" || path === "chart_type")) {
       this._render();
     } else if (/^devices\.\d+\.(icon|color|name)$/.test(path)) {
       const i = Number(path.split(".")[1]);
@@ -1847,6 +1985,7 @@ class HaStromSettingsDialog extends HTMLElement {
       price_ct: Number(s.price_ct) || 0,
       base_fee_month: Number(s.base_fee_month) || 0,
       main_power_sensor: s.main_power_sensor || "",
+      chart_type: s.chart_type || "bar",
       filter_enabled: s.filter_enabled !== false,
       max_device_kw: Number(s.max_device_kw) || 3.7,
       max_main_kw: Number(s.max_main_kw) || 15,
