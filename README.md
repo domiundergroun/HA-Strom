@@ -42,6 +42,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.6.1** – Tooltip im Diagramm gut lesbar (neben dem Balken, heller Hintergrund, größere Schrift, inkl. „Sonstige“); hellere Flächen für bessere Lesbarkeit; Balken gestapelt mit dem größten Verbraucher unten
 - **1.6.0** – Symbol-Katalog mit automatischer Zuordnung nach Gerätename; Blitz bleibt in der Mini-Karte auch auf dem Handy; neue Karte „HA-Strom Mini (breit)“ über 4 Kacheln mit Tagesverlauf und Abstand nach unten
 - **1.5.0** – Breite Ansicht (z. B. Panel- oder Tablet-Dashboard): Zeitraum-Tasten in der Kopfzeile, Zusammenfassung links neben einem höheren Diagramm, Geräte als Kacheln in mehreren Spalten
 - **1.4.2** – Mini-Karte passt sich der Breite an: auf dem Handy (halbe Breite) zweizeilig, mittlere Breite ohne Symbol, breit wie bisher

@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.6.0";
+const HA_STROM_VERSION = "1.6.1";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -439,7 +439,10 @@ async function loadEnergy(hass, settings, range, mainDefs) {
 /*  Styles                                                             */
 /* ------------------------------------------------------------------ */
 const CARD_CSS = `
-:host { display:block; container-type: inline-size; }
+:host { display:block; container-type: inline-size; --hs-surface: var(--secondary-background-color, rgba(127,127,127,.08)); }
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  :host { --hs-surface: color-mix(in srgb, var(--secondary-background-color, #eee) 45%, var(--card-background-color, #fff)); }
+}
 ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); }
 .wrap { padding: 16px; display:flex; flex-direction:column; gap:14px; font-family: var(--paper-font-body1_-_font-family, inherit); }
 header { display:flex; align-items:center; gap:12px; }
@@ -449,12 +452,12 @@ header { display:flex; align-items:center; gap:12px; }
 .title { font-size:1.15rem; font-weight:650; color: var(--primary-text-color); line-height:1.2; }
 .sub { font-size:.82rem; color: var(--secondary-text-color); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .iconbtn { width:40px; height:40px; border-radius:12px; border:none; cursor:pointer; display:grid; place-items:center;
-  background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); transition: transform .2s, color .2s; flex:none; }
+  background: var(--hs-surface); color: var(--secondary-text-color); transition: transform .2s, color .2s; flex:none; }
 .iconbtn:hover { color: var(--primary-text-color); }
 .iconbtn.gear:hover svg { transform: rotate(60deg); }
 .iconbtn svg { transition: transform .35s ease; }
 .tabs { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; padding:4px; border-radius:14px;
-  background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+  background: var(--hs-surface); }
 .tab { border:none; background:transparent; color: var(--secondary-text-color); font: inherit; font-size:.86rem; font-weight:600;
   padding:8px 4px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition: background .2s, color .2s; }
 .tab.active { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
@@ -464,9 +467,9 @@ header { display:flex; align-items:center; gap:12px; }
   background: var(--card-background-color); color: var(--primary-text-color); color-scheme: light dark; }
 .btn { border:none; cursor:pointer; font: inherit; font-weight:600; padding:9px 14px; border-radius:10px;
   background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
-.hero { position:relative; border-radius:18px; padding:16px 16px 10px; color: var(--primary-text-color); overflow:hidden;
-  background: var(--secondary-background-color, rgba(127,127,127,.08)); }
-.hero::after { content:""; position:absolute; right:-30px; top:-40px; width:160px; height:160px; opacity:.06;
+.hero { position:relative; border-radius:18px; padding:16px 16px 10px; color: var(--primary-text-color); overflow:visible;
+  background: var(--hs-surface); }
+.hero::after { content:""; position:absolute; right:4px; top:4px; width:120px; height:120px; opacity:.05;
   background: no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23888' d='${P.bolt}'/></svg>"); pointer-events:none; }
 .hrow { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .hlabel { display:flex; align-items:center; gap:6px; font-size:.8rem; font-weight:600; color: var(--secondary-text-color); text-transform:uppercase; letter-spacing:.06em; }
@@ -495,18 +498,22 @@ header { display:flex; align-items:center; gap:12px; }
 .chart .ph { fill: var(--secondary-text-color, #888); fill-opacity:.2; }
 .chart .ax { fill: var(--secondary-text-color, #888); }
 .chart .gl { stroke: var(--divider-color, rgba(127,127,127,.3)); }
-.tip { position:absolute; pointer-events:none; background: rgba(10,12,30,.92); color:#fff; border-radius:10px; padding:8px 10px; font-size:.75rem;
-  min-width:130px; transform: translate(-50%,-100%); white-space:nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index:2; display:none; }
-.tip b { font-size:.82rem; }
-.tip .tr { display:flex; align-items:center; gap:6px; justify-content:space-between; margin-top:3px; }
+.tip { position:absolute; pointer-events:none; background: var(--card-background-color, #fff); color: var(--primary-text-color, #111);
+  border:1px solid var(--divider-color, rgba(127,127,127,.3)); border-radius:12px; padding:9px 12px; font-size:.82rem; line-height:1.35;
+  min-width:170px; white-space:nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.22); z-index:3; display:none; }
+.tip .th { font-weight:700; font-size:.85rem; margin-bottom:4px; }
+.tip .tt { font-weight:700; padding-bottom:4px; margin-bottom:2px; border-bottom:1px solid var(--divider-color, rgba(127,127,127,.25)); }
+.tip .more { color: var(--secondary-text-color); font-size:.75rem; }
+.tip i.r { background: var(--secondary-text-color, #888); opacity:.5; }
+.tip .tr { display:flex; align-items:center; gap:14px; justify-content:space-between; margin-top:3px; font-variant-numeric: tabular-nums; }
 .tip .tr span:first-child { display:flex; align-items:center; gap:5px; }
-.tip i { width:8px; height:8px; border-radius:2px; display:inline-block; }
+.tip i { width:10px; height:10px; border-radius:3px; display:inline-block; flex:none; }
 .sect { display:flex; align-items:center; justify-content:space-between; }
 .sect h3 { margin:0; font-size:1rem; font-weight:650; color: var(--primary-text-color); }
 .sect .hint { font-size:.78rem; color: var(--secondary-text-color); }
 .devs { display:flex; flex-direction:column; gap:8px; }
 .dev { display:grid; grid-template-columns: 42px 1fr auto; gap:12px; align-items:center; padding:10px 12px; border-radius:14px;
-  background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  background: var(--hs-surface); }
 .dicon { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; }
 .dicon ha-icon { --mdc-icon-size: 22px; }
 .dmid { min-width:0; }
@@ -559,6 +566,7 @@ header { display:flex; align-items:center; gap:12px; }
 
 const DIALOG_CSS = `
 :host { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
+  --hs-surface: var(--secondary-background-color, rgba(127,127,127,.07));
   font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif); }
 .backdrop { position:absolute; inset:0; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); animation: fade .2s; }
 @keyframes fade { from{opacity:0} to{opacity:1} }
@@ -574,7 +582,10 @@ const DIALOG_CSS = `
   background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); }
 .iconbtn.sm { width:34px; height:34px; border-radius:10px; }
 .body { overflow:auto; padding: 12px 14px 18px; display:flex; flex-direction:column; gap:10px; }
-details.sec { flex:none; border-radius:16px; background: var(--secondary-background-color, rgba(127,127,127,.07)); overflow:hidden; }
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  :host { --hs-surface: color-mix(in srgb, var(--secondary-background-color, #eee) 45%, var(--card-background-color, #fff)); }
+}
+details.sec { flex:none; border-radius:16px; background: var(--hs-surface); overflow:hidden; }
 details.sec > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:12px; padding:13px 14px; user-select:none; }
 details.sec > summary::-webkit-details-marker { display:none; }
 .si { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color: var(--secondary-text-color); background: rgba(127,127,127,.14); flex:none; }
@@ -985,21 +996,18 @@ class HaStromCard extends HTMLElement {
       let segs = "";
       const total = totals[i];
       const scale = ch / max;
-      // Stapel: Geräte (farbig), Rest (weiß transparent)
-      let devSum = 0;
-      for (const dv of devs) {
-        const v = dv.series[i];
-        if (v <= 0) continue;
-        devSum += v;
-        const h = v * scale;
-        y -= h;
-        segs += `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${h}" fill="${esc(dv.color || "#7c5cff")}"/>`;
-      }
+      // Stapel: größter Verbraucher unten, nach oben immer kleiner
+      const parts = devs.filter((dv) => dv.series[i] > 0).map((dv) => ({ v: dv.series[i], color: dv.color || "#7c5cff" }));
+      const devSum = parts.reduce((a, p) => a + p.v, 0);
       const rest = Math.max(0, total - devSum);
-      if (rest > 0) {
-        const h = rest * scale;
+      if (rest > 0) parts.push({ v: rest, rest: true });
+      parts.sort((a, b) => b.v - a.v);
+      for (const part of parts) {
+        const h = part.v * scale;
         y -= h;
-        segs += `<rect class="bar rest" x="${x}" y="${y}" width="${bw}" height="${h}"/>`;
+        segs += part.rest
+          ? `<rect class="bar rest" x="${x}" y="${y}" width="${bw}" height="${h}"/>`
+          : `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${h}" fill="${esc(part.color)}"/>`;
       }
       const r = Math.min(4, bw / 2);
       const clipId = `c${i}`;
@@ -1049,19 +1057,30 @@ class HaStromCard extends HTMLElement {
     const hasMain = this._mainDefs().length > 0;
     const price = (Number(this._settings.price_ct) || 0) / 100;
     const total = this._chartTotals?.[i] || 0;
-    const rows = d.devices.filter((x) => x.series[i] >= 0.005).sort((a, b) => b.series[i] - a.series[i]).slice(0, 5)
-      .map((x) => `<div class="tr"><span><i style="background:${esc(x.color)}"></i>${esc(x.name)}</span><span>${fmtKwh(x.series[i])} kWh</span></div>`).join("");
-    tip.innerHTML = `<b>${esc(this._bucketLabel(d.range, i))}</b>
-      <div class="tr"><span>${hasMain ? "Gesamt" : "Summe"}</span><span><b>${fmtKwh(total)} kWh</b> · ${fmtEur(total * price)}</span></div>${rows}`;
+    const items = d.devices.filter((x) => x.entity_id && x.series[i] >= 0.005).map((x) => ({ name: x.name, color: x.color, v: x.series[i] }));
+    if (hasMain) {
+      const rest = Math.max(0, total - d.devices.reduce((a, x) => a + x.series[i], 0));
+      if (rest >= 0.005) items.push({ name: "Sonstige", rest: true, v: rest });
+    }
+    items.sort((a, b) => b.v - a.v);
+    const shown = items.slice(0, 7);
+    const more = items.length - shown.length;
+    const rows = shown.map((x) => `<div class="tr"><span><i class="${x.rest ? "r" : ""}" style="${x.rest ? "" : `background:${esc(x.color)}`}"></i>${esc(x.name)}</span><span>${fmtKwh(x.v)} kWh</span></div>`).join("")
+      + (more > 0 ? `<div class="tr more">+ ${more} weitere</div>` : "");
+    tip.innerHTML = `<div class="th">${esc(this._bucketLabel(d.range, i))}</div>
+      <div class="tr tt"><span>${hasMain ? "Gesamt" : "Summe"}</span><span>${fmtKwh(total)} kWh · ${fmtEur(total * price)}</span></div>${rows}`;
     const chart = this.shadowRoot.querySelector(".chart");
     const cr = chart.getBoundingClientRect();
     const br = col.getBoundingClientRect();
     tip.style.display = "block";
-    const tw = tip.offsetWidth;
-    let left = br.left + br.width / 2 - cr.left;
-    left = Math.max(tw / 2, Math.min(cr.width - tw / 2, left));
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    const colL = br.left - cr.left, colR = br.right - cr.left;
+    // rechts neben den Balken, bei wenig Platz links davon
+    let left = colR + 8;
+    if (left + tw > cr.width) left = colL - tw - 8;
+    left = Math.max(0, Math.min(cr.width - tw, left));
     tip.style.left = `${left}px`;
-    tip.style.top = `${-4}px`;
+    tip.style.top = `${Math.min(0, cr.height - th)}px`;
   }
   _hideTip() {
     const tip = this.shadowRoot?.querySelector(".tip");
