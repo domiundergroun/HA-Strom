@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.4.2";
+const HA_STROM_VERSION = "1.5.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -363,7 +363,7 @@ async function loadEnergy(hass, settings, range, mainDefs) {
 /*  Styles                                                             */
 /* ------------------------------------------------------------------ */
 const CARD_CSS = `
-:host { display:block; }
+:host { display:block; container-type: inline-size; }
 ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); }
 .wrap { padding: 16px; display:flex; flex-direction:column; gap:14px; font-family: var(--paper-font-body1_-_font-family, inherit); }
 header { display:flex; align-items:center; gap:12px; }
@@ -412,7 +412,7 @@ header { display:flex; align-items:center; gap:12px; }
 .phase .pb { height:4px; border-radius:4px; background: rgba(127,127,127,.2); margin-top:5px; overflow:hidden; }
 .phase .pb i { display:block; height:100%; border-radius:4px; background: #f59e0b; opacity:.8; }
 .chart { position:relative; margin-top:12px; }
-.chart svg { display:block; width:100%; height:130px; overflow:visible; }
+.chart svg { display:block; width:100%; overflow:visible; }
 .chart .bar { cursor:pointer; }
 .chart .col:hover .bg { fill: rgba(127,127,127,.1); }
 .chart .rest { fill: var(--secondary-text-color, #888); fill-opacity:.4; }
@@ -456,6 +456,28 @@ header { display:flex; align-items:center; gap:12px; }
 .body { display:flex; flex-direction:column; gap:14px; }
 .body .sect { margin-top:4px; margin-bottom:-4px; }
 .loading { opacity:.55; transition: opacity .2s; }
+/* ---------- breite Ansichten ---------- */
+@container (min-width: 640px) {
+  .devs { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
+}
+@container (min-width: 900px) {
+  .wrap { padding:20px 22px; gap:18px; display:grid; grid-template-columns: minmax(0,1fr) minmax(380px, 520px); align-items:center; }
+  .wrap > * { grid-column: 1 / -1; }
+  .wrap > header { grid-column: 1; }
+  .wrap > .tabs { grid-column: 2; }
+  .hero { display:grid; grid-template-columns: 290px minmax(0,1fr); grid-template-areas: "top chart" "meta chart" "phases chart"; grid-template-rows: auto auto 1fr;
+    column-gap:32px; padding:22px 24px 14px; }
+  .hero::after { display:none; }
+  .hrow { grid-area: top; flex-direction:column; align-items:flex-start; gap:12px; }
+  .big .v { font-size:3.2rem; }
+  .pills { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .meta { grid-area: meta; margin-top:12px; }
+  .phases { grid-area: phases; align-self:start; grid-template-columns: 1fr; gap:8px; margin-top:16px; }
+  .phase { display:grid; grid-template-columns: 34px 1fr; align-items:center; column-gap:8px; padding:8px 12px; }
+  .phase .pl { grid-row: 1 / span 2; font-size:.8rem; }
+  .chart { grid-area: chart; margin-top:0; align-self:end; }
+  .sect { margin-top:6px; }
+}
 .foot { display:flex; justify-content:space-between; font-size:.72rem; color: var(--secondary-text-color); opacity:.8; }
 `;
 
@@ -785,6 +807,19 @@ class HaStromCard extends HTMLElement {
       <div class="body ${this._loading && !d ? "loading" : ""}">${body}</div>
       <div class="foot"><span>${d ? `Stand ${new Date(d.loadedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : "Lade …"}</span><span>${fmtNum((Number(s.price_ct) || 0), 2)} ct/kWh</span></div>
     `;
+    this._fixChart();
+  }
+
+  /* Diagramm an die tatsächliche Breite anpassen (Schrift bleibt unverzerrt) */
+  _fixChart() {
+    const ch = this.shadowRoot.querySelector(".chart");
+    if (!ch || !this._data) return;
+    const w = Math.round(ch.clientWidth);
+    if (w && Math.abs(w - (this._chartW || 0)) > 4) {
+      this._chartW = w;
+      const svg = ch.querySelector("svg");
+      if (svg) svg.outerHTML = this._renderChart(this._data, this._mainDefs().length > 0);
+    }
   }
 
   _renderHero(d, range, price, hasMain) {
@@ -840,7 +875,8 @@ class HaStromCard extends HTMLElement {
     const { range } = d;
     const n = range.buckets.length;
     this._lastW = Math.round(this._wrap.clientWidth);
-    const W = Math.max(260, this._lastW - 32), H = 130, top = 6, bottom = 18;
+    const wide = this._lastW >= 900;
+    const W = Math.max(260, this._chartW || (this._lastW - 64)), H = wide ? 230 : 130, top = 6, bottom = 18;
     const ch = H - top - bottom;
     const devs = d.devices.filter((x) => x.entity_id);
     const totals = range.buckets.map((_, i) => {
@@ -850,7 +886,7 @@ class HaStromCard extends HTMLElement {
     const max = Math.max(...totals, 0.001);
     const gutter = 52;
     const slot = (W - gutter) / n;
-    const bw = Math.max(2, Math.min(slot * 0.68, 28));
+    const bw = Math.max(2, Math.min(slot * 0.62, wide ? 46 : 28));
     const now = Date.now();
     let cols = "";
     range.buckets.forEach((b, i) => {
@@ -905,7 +941,7 @@ class HaStromCard extends HTMLElement {
         <text x="${W}" y="${y + 3.5}" text-anchor="end" font-size="10" class="ax" opacity=".8">${fmtKwh(max * f)} kWh</text>`;
     }).join("");
     this._chartTotals = totals;
-    return `<svg viewBox="0 0 ${W} ${H}">${grid}${cols}${labels}</svg>`;
+    return `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px">${grid}${cols}${labels}</svg>`;
   }
 
   _bucketLabel(range, i) {
