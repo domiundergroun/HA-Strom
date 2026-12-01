@@ -7,7 +7,7 @@
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
 - **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
-- **Mini-Karte „HA-Strom Mini“**: nur Stromverbrauch heute in kWh und € (plus Live-Leistung) – antippen öffnet die große Übersicht
+- **Mini-Karte „HA-Strom Mini“**: Stromverbrauch heute in kWh und € plus aktueller Gesamtverbrauch in W – antippen öffnet die große Übersicht
 - **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
 - Gesamtverbrauch wahlweise aus **Gesamtzähler**, **Summe der Geräte** oder dem **Energie-Dashboard** von Home Assistant
 - Zähler und Geräte mit einem Klick **aus dem Energie-Dashboard importieren**
@@ -33,13 +33,14 @@
 Danach:
 1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „HA-Strom“*
 2. Dashboard bearbeiten → *Karte hinzufügen* → **HA-Strom** (oder YAML: `type: custom:ha-strom-card`)
-   - Kompakt: **HA-Strom Mini** (`type: custom:ha-strom-mini-card`). Optional `title: Strom heute` oder `navigation_path: /dashboard-strom/0`, falls der Klick statt des Fensters eine eigene Dashboard-Seite öffnen soll.
+   - Kompakt: **HA-Strom Mini** (`type: custom:ha-strom-mini-card`). Optional `navigation_path: /dashboard-strom/0`, falls der Klick statt des Fensters eine eigene Dashboard-Seite öffnen soll.
 3. Auf das ⚙️ in der Karte tippen und Zähler, Geräte und Strompreis einstellen.
 
 > Die Sensoren brauchen eine `state_class` (z. B. `total_increasing`), sonst speichert Home Assistant keine Statistik. Die Einstellungs-Maske markiert solche Sensoren mit ⚠.
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.4.1** – Mini-Karte: ohne Überschrift und Pfeil, Live-Gesamtverbrauch der Wohnung groß rechts
 - **1.4.0** – Live-Verbrauch (W) pro Gerät, für „Sonstige“ und die Wohnung; Leistungssensoren werden automatisch erkannt (gleiches Gerät oder ähnlicher Name), Auswahl „Live-Leistung“ pro Gerät in den Einstellungen; Live-Werte aktualisieren sich ohne Neuladen
 - **1.3.1** – Ruhigeres Design: Karten und Einstellungen nutzen die Farben des Home-Assistant-Designs, nur noch dezenter Bernstein-Akzent; gedämpfte Standardfarben für neue Geräte
 - **1.3.0** – Neue Mini-Karte „HA-Strom Mini“: Tagesverbrauch in kWh und €, Antippen öffnet die große Übersicht als Fenster

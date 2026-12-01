@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.4.0";
+const HA_STROM_VERSION = "1.4.1";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -1698,7 +1698,13 @@ ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); cu
 .val b { font-size:1.6rem; font-weight:750; letter-spacing:-.02em; line-height:1.1; font-variant-numeric: tabular-nums; }
 .val span { font-size:.85rem; opacity:.75; font-weight:600; }
 .right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
-.cost { padding:5px 10px; border-radius:999px; font-weight:700; font-size:.95rem; background: rgba(245,158,11,.16); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); white-space:nowrap; }
+.cost { display:inline-block; margin-top:3px; padding:2px 9px; border-radius:999px; font-weight:700; font-size:.85rem; background: rgba(245,158,11,.16); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); white-space:nowrap; }
+.livebox { display:flex; align-items:center; gap:7px; padding:8px 12px; border-radius:14px; background: rgba(127,127,127,.12); white-space:nowrap; flex:none; }
+.livebox b { font-size:1.25rem; font-weight:700; font-variant-numeric: tabular-nums; }
+.livebox i { width:8px; height:8px; border-radius:50%; background:#4ade80; animation: pulse 2s infinite; }
+.livebox.none i { background: var(--secondary-text-color); animation:none; opacity:.5; }
+.livebox.none b { color: var(--secondary-text-color); }
+@keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)} 70%{box-shadow:0 0 0 7px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
 .live { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; }
 .live i { width:6px; height:6px; border-radius:50%; background:#4ade80; }
 .warn { position:absolute; top:6px; right:8px; width:8px; height:8px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px rgba(0,0,0,.25); }
@@ -1725,8 +1731,10 @@ class HaStromMiniCard extends HTMLElement {
     else {
       const el = this.shadowRoot.querySelector('[data-live="main"]');
       const v = this._settings ? mainLiveW(this._hass, this._settings, this._mainDefs()) : null;
-      if (el && v !== null) el.textContent = fmtW(v);
-      else if (!el && v !== null && this._data) this._render();
+      if (el && v !== null) {
+        el.textContent = fmtW(v);
+        el.parentElement.classList.remove("none");
+      }
     }
   }
 
@@ -1777,14 +1785,13 @@ class HaStromMiniCard extends HTMLElement {
     const cost = total !== null ? total * (Number(s.price_ct) || 0) / 100 : null;
     const live = this._settings ? mainLiveW(this._hass, s, this._mainDefs()) : null;
     const configured = hasMain || (s.devices || []).some((x) => x.entity_id);
-    const title = this._config?.title || "Strom heute";
     this._box.innerHTML = `
       <div class="badge">${svgIcon(P.bolt, 22)}</div>
-      <div class="txt"><div class="lbl">${esc(title)}</div>
-        <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span style="opacity:.85">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div></div>
-      ${configured ? `<div class="right"><span class="cost">${cost === null ? "–" : fmtEur(cost)}</span>
-        ${live !== null ? `<span class="live"><i></i><span><span data-live="main">${fmtW(live)}</span> jetzt</span></span>` : ""}</div>` : ""}
-      <span class="hint">${svgIcon(P.chevronRight, 20)}</span>
+      <div class="txt">
+        <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span style="opacity:.85">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div>
+        ${configured ? `<span class="cost">${cost === null ? "–" : fmtEur(cost)}</span>` : ""}</div>
+      ${configured ? `<div class="livebox ${live === null ? "none" : ""}" title="${live === null ? "Kein Leistungssensor gefunden – in den Einstellungen unter Gesamtverbrauch auswählen" : "Aktueller Stromverbrauch der Wohnung"}">
+        <i></i><b data-live="main">${live === null ? "– W" : fmtW(live)}</b></div>` : ""}
       ${d?.anomalies?.length ? `<span class="warn" title="${d.anomalies.length} unplausible Messwerte ignoriert"></span>` : ""}`;
   }
 

@@ -2,7 +2,7 @@
 
 DOMAIN = "ha_strom"
 NAME = "HA-Strom"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
 STORAGE_KEY = f"{DOMAIN}.settings"
 BACKUP_STORAGE_KEY = f"{DOMAIN}.ftp_backup"
