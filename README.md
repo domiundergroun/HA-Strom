@@ -1,1 +1,33 @@
-# HA-Strom
+# ⚡ HA-Strom
+
+<img src="custom_components/ha_strom/brand/icon.png" width="96" align="right">
+
+Übersichtskarte für den Stromverbrauch in Home Assistant: Gesamtverbrauch der Wohnung (auch 3 Phasen L1/L2/L3), darunter die einzelnen Geräte – jeweils mit kWh und Kosten.
+
+- **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
+- **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
+- **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
+- „Sonstige Verbraucher“ = Gesamt minus erfasste Geräte
+- Energie-Sensoren (kWh) und Leistungs-Sensoren (W) werden unterstützt – Daten kommen aus der Langzeit-Statistik von Home Assistant
+- Eigenes Logo unter *Geräte & Dienste* (ab HA 2026.3)
+
+| Heute | Jahr | Einstellungen |
+|---|---|---|
+| ![](images/1_heute_dunkel.png) | ![](images/3_jahr.png) | ![](images/7_einstellungen.png) |
+
+## Installation
+
+**HACS:** HACS → ⋮ → Benutzerdefinierte Repositories → `https://github.com/domiundergroun/HA-Strom` (Typ *Integration*) → „HA-Strom“ installieren → Home Assistant neu starten.
+
+**Manuell:** Ordner `custom_components/ha_strom` nach `/config/custom_components/` kopieren und neu starten.
+
+Danach:
+1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „HA-Strom“*
+2. Dashboard bearbeiten → *Karte hinzufügen* → **HA-Strom** (oder YAML: `type: custom:ha-strom-card`)
+3. Auf das ⚙️ in der Karte tippen und Zähler, Geräte und Strompreis einstellen.
+
+> Die Sensoren brauchen eine `state_class` (z. B. `total_increasing`), sonst speichert Home Assistant keine Statistik. Die Einstellungs-Maske markiert solche Sensoren mit ⚠.
+> Speichern der Einstellungen ist Administratoren vorbehalten.
+
+## Changelog
+- **1.0.0** – Erste Version

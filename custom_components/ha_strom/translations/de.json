@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA-Strom einrichten",
+        "description": "Nach der Einrichtung fügst du die Karte „HA-Strom“ auf deinem Dashboard hinzu. Hauptzähler, Geräte und Strompreis stellst du direkt in der Karte über das Zahnrad ein."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA-Strom ist bereits eingerichtet."
+    }
+  }
+}

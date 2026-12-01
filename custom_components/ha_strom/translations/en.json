@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up HA-Strom",
+        "description": "After setup, add the \"HA-Strom\" card to your dashboard. Main meter, devices and electricity price are configured in the card via the gear icon."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA-Strom is already set up."
+    }
+  }
+}
