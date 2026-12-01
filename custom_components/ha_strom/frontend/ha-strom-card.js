@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.5.0";
+const HA_STROM_VERSION = "1.6.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -29,6 +29,7 @@ const P = {
   nas: "M4 5c-1.11 0-2 .89-2 2v10c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V7c0-1.11-.89-2-2-2zm.5 2a1 1 0 0 1 1 1 1 1 0 0 1-1 1 1 1 0 0 1-1-1 1 1 0 0 1 1-1M7 7h13v10H7zm1 1v8h3V8zm4 0v8h3V8zm4 0v8h3V8zM9 9h1v1H9zm4 0h1v1h-1zm4 0h1v1h-1z",
   lan: "M4 1c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2H1v2h12V9h-3c1.11 0 2-.89 2-2V3c0-1.11-.89-2-2-2zm0 2h6v4H4zM3 13v7h7v-2H5v-5zm11 0c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2h-3v2h12v-2h-3c1.11 0 2-.89 2-2v-4c0-1.11-.89-2-2-2zm0 2h6v4h-6z",
   chevronRight: "M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z",
+  pencil: "M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75z",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -44,6 +45,81 @@ const ICON_SUGGESTIONS = [
   "mdi:air-conditioner", "mdi:router-wireless", "mdi:server", "mdi:printer-3d", "mdi:gamepad-variant",
   "mdi:speaker", "mdi:fan", "mdi:robot-vacuum", "mdi:ev-station", "mdi:power-plug",
 ];
+const ICON_CATALOG = [
+  ["Küche", [["mdi:fridge", "Kühlschrank"], ["mdi:fridge-industrial-outline", "Gefrierschrank"], ["mdi:stove", "Herd / Backofen"], ["mdi:microwave", "Mikrowelle"],
+    ["mdi:coffee-maker", "Kaffeemaschine"], ["mdi:kettle", "Wasserkocher"], ["mdi:toaster", "Toaster"], ["mdi:dishwasher", "Geschirrspüler"],
+    ["mdi:pot-steam", "Kochtopf / Airfryer"], ["mdi:blender-outline", "Mixer"], ["mdi:countertop-outline", "Küchengerät"]]],
+  ["Wohnen & Unterhaltung", [["mdi:television", "Fernseher"], ["mdi:projector", "Beamer"], ["mdi:speaker", "Lautsprecher"], ["mdi:gamepad-variant", "Spielkonsole"],
+    ["mdi:nintendo-switch", "Nintendo Switch"], ["mdi:sofa", "Wohnzimmer"], ["mdi:bed-outline", "Schlafzimmer"], ["mdi:fishbowl", "Aquarium"]]],
+  ["Licht & Deko", [["mdi:string-lights", "Lichterkette"], ["mdi:pine-tree", "Weihnachtsbaum"], ["mdi:lightbulb", "Lampe"], ["mdi:lightbulb-group", "Beleuchtung"],
+    ["mdi:floor-lamp", "Stehlampe"], ["mdi:lamp", "Tischlampe"], ["mdi:led-strip-variant", "LED-Streifen"], ["mdi:flower", "Pflanzenlicht"]]],
+  ["Büro & Technik", [["mdi:desktop-tower", "Computer"], ["mdi:laptop", "Laptop"], ["mdi:monitor", "Bildschirm"], ["mdi:printer", "Drucker"],
+    ["mdi:printer-3d-nozzle", "3D-Drucker"], ["mdi:printer-3d", "3D-Drucker (Gehäuse)"], ["mdi:router-network", "Netzwerk"], ["mdi:router-wireless", "WLAN-Router"],
+    ["mdi:access-point", "Access Point"], ["mdi:nas", "NAS"], ["mdi:server", "Server"], ["mdi:cellphone-charging", "Ladegerät"], ["mdi:battery-charging", "Akku laden"]]],
+  ["Haushalt", [["mdi:washing-machine", "Waschmaschine"], ["mdi:tumble-dryer", "Trockner"], ["mdi:robot-vacuum", "Saugroboter"], ["mdi:vacuum", "Staubsauger"],
+    ["mdi:iron", "Bügeleisen"], ["mdi:hair-dryer", "Föhn"], ["mdi:toothbrush-electric", "Zahnbürste"], ["mdi:shower", "Bad"]]],
+  ["Heizen & Klima", [["mdi:radiator", "Heizung"], ["mdi:heat-pump", "Wärmepumpe"], ["mdi:water-boiler", "Boiler"], ["mdi:air-conditioner", "Klimagerät"],
+    ["mdi:fan", "Ventilator"], ["mdi:air-purifier", "Luftreiniger"], ["mdi:air-humidifier", "Luftbefeuchter"], ["mdi:hot-tub", "Whirlpool"]]],
+  ["Draußen & Werkstatt", [["mdi:ev-station", "Wallbox"], ["mdi:solar-panel", "Solar"], ["mdi:pump", "Pumpe"], ["mdi:greenhouse", "Gewächshaus"],
+    ["mdi:garage", "Garage"], ["mdi:hammer-wrench", "Werkstatt"], ["mdi:saw-blade", "Säge"], ["mdi:power-socket-de", "Steckdose"], ["mdi:power-plug", "Stecker"]]],
+];
+const ICON_RULES = [
+  [/3d|bambu|prusa|creality|filament/, "mdi:printer-3d-nozzle"],
+  [/beamer|projektor|projector|leinwand/, "mdi:projector"],
+  [/weihnacht|lichterkette|christbaum|advent|xmas|deko/, "mdi:string-lights"],
+  [/tannenbaum|baum/, "mdi:pine-tree"],
+  [/netzwerk|router|fritz|wlan|modem|(?<!nintendo.)switch|\blan\b|access.?point|unifi|mesh|repeater/, "mdi:router-network"],
+  [/\bnas\b|synology|qnap/, "mdi:nas"],
+  [/server|homeserver|raspberry|\bpi\b/, "mdi:server"],
+  [/gefrier|truhe|tiefkuehl|freezer/, "mdi:fridge-industrial-outline"],
+  [/kuehlschrank|kuehl|fridge/, "mdi:fridge"],
+  [/geschirr|spuel/, "mdi:dishwasher"],
+  [/trockner|dryer/, "mdi:tumble-dryer"],
+  [/wasch/, "mdi:washing-machine"],
+  [/backofen|ofen|herd|kochfeld|ceran|induktion/, "mdi:stove"],
+  [/mikrowelle|microwave/, "mdi:microwave"],
+  [/kaffee|espresso|siebtraeger|coffee/, "mdi:coffee-maker"],
+  [/wasserkocher|kettle/, "mdi:kettle"],
+  [/toaster/, "mdi:toaster"],
+  [/airfryer|heissluft|fritteuse|thermomix|kochtopf/, "mdi:pot-steam"],
+  [/solar|\bpv\b|balkonkraftwerk/, "mdi:solar-panel"],
+  [/fernseh|\btv\b|television/, "mdi:television"],
+  [/lautsprecher|soundbar|sonos|musik|stereo|verstaerker|speaker/, "mdi:speaker"],
+  [/konsole|playstation|ps5|ps4|xbox|nintendo|gaming(?!.?pc)/, "mdi:gamepad-variant"],
+  [/laptop|notebook|macbook/, "mdi:laptop"],
+  [/monitor|bildschirm/, "mdi:monitor"],
+  [/computer|\bpc\b|rechner|gaming.?pc|desktop|workstation/, "mdi:desktop-tower"],
+  [/drucker|printer/, "mdi:printer"],
+  [/aquarium/, "mdi:fishbowl"],
+  [/saug|roboter|vacuum/, "mdi:robot-vacuum"],
+  [/buegel/, "mdi:iron"],
+  [/foehn|haartrockner/, "mdi:hair-dryer"],
+  [/zahnbuerste/, "mdi:toothbrush-electric"],
+  [/waermepumpe/, "mdi:heat-pump"],
+  [/heiz|radiator/, "mdi:radiator"],
+  [/boiler|warmwasser|durchlauf|therme/, "mdi:water-boiler"],
+  [/klima|air.?con/, "mdi:air-conditioner"],
+  [/ventilator|luefter|\bfan\b/, "mdi:fan"],
+  [/luftreiniger|purifier/, "mdi:air-purifier"],
+  [/befeuchter|entfeuchter/, "mdi:air-humidifier"],
+  [/wallbox|\be.?auto|ladestation|\bauto\b/, "mdi:ev-station"],
+  [/pumpe/, "mdi:pump"],
+  [/werkstatt|werkzeug/, "mdi:hammer-wrench"],
+  [/\bled\b|led.?strip|streifen/, "mdi:led-strip-variant"],
+  [/stehlampe/, "mdi:floor-lamp"],
+  [/lampe|licht|leuchte|beleuchtung|light/, "mdi:lightbulb"],
+  [/lade(geraet|kabel)|handy|charger/, "mdi:cellphone-charging"],
+];
+function guessIcon(name) {
+  const n = String(name || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+  for (const [re, icon] of ICON_RULES) if (re.test(n)) return icon;
+  return null;
+}
+/* Symbol eines Geräts: selbst gewählt oder automatisch aus dem Namen */
+function deviceIcon(d) {
+  if (d.icon && d.icon !== "mdi:power-plug") return d.icon;
+  return guessIcon(d.name) || guessIcon(d.entity_id) || "mdi:power-plug";
+}
 const MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const MONTHS_LONG = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -529,7 +605,20 @@ input:focus, select:focus { outline:2px solid var(--primary-color, #03a9f4); out
 .item .row3 .suffix { width:150px; }
 .item .row3 .suffix input { padding:6px 46px 6px 9px; font-size:.85rem; }
 @media (max-width: 480px) { .item .row2 { grid-template-columns: 1fr 52px; } .item .row2 .sel { grid-column: 1 / -1; } }
-.ic { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; color:#fff; }
+.ic { position:relative; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; color:#fff; border:none; cursor:pointer; padding:0; }
+.ic .icedit { position:absolute; right:-4px; bottom:-4px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
+  background: var(--card-background-color, #fff); color: var(--secondary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.picker { grid-column: 1 / -1; border-radius:12px; padding:10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); max-height:340px; overflow:auto; }
+.pkhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-size:.85rem; }
+.pkauto { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--divider-color, rgba(127,127,127,.3)); background: var(--card-background-color, #fff);
+  color: var(--primary-text-color); border-radius:999px; padding:4px 10px 4px 6px; font: inherit; font-size:.8rem; cursor:pointer; --mdc-icon-size:18px; }
+.pkgrp { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--secondary-text-color); margin:10px 0 6px; }
+.pkgrid { display:grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap:6px; }
+.pk { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:10px; cursor:pointer; font: inherit;
+  border:1px solid transparent; background: var(--card-background-color, #fff); color: var(--primary-text-color); --mdc-icon-size:24px; }
+.pk span { font-size:.66rem; color: var(--secondary-text-color); line-height:1.15; text-align:center; }
+.pk:hover { border-color: var(--divider-color, rgba(127,127,127,.4)); }
+.pk.on, .pkauto.on { border-color: var(--primary-color, #03a9f4); box-shadow: 0 0 0 1px var(--primary-color, #03a9f4) inset; }
 input[type=color] { padding:3px; height:42px; cursor:pointer; }
 .del { color: var(--error-color, #ef4444); }
 .add { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:10px; border-radius:12px; cursor:pointer;
@@ -995,7 +1084,7 @@ class HaStromCard extends HTMLElement {
       const w = livePowerW(this._hass, pid);
       const color = x.color || "#7c5cff";
       return `<div class="dev">
-        <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(x.icon || "mdi:power-plug")}"></ha-icon></div>
+        <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(deviceIcon(x))}"></ha-icon></div>
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
           <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % von heute</span></div>
@@ -1064,7 +1153,7 @@ function normalizeSettings(s) {
   const o = { ...DEFAULTS, ...(s || {}) };
   o.main_sensors = (o.main_sensors || []).map((m) => ({ entity_id: m.entity_id || "", label: m.label || "" }));
   o.devices = (o.devices || []).map((d, i) => ({
-    name: d.name || "", entity_id: d.entity_id || "", icon: d.icon || "mdi:power-plug",
+    name: d.name || "", entity_id: d.entity_id || "", icon: d.icon && d.icon !== "mdi:power-plug" ? d.icon : "",
     color: d.color || PALETTE[i % PALETTE.length], invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
   }));
   return o;
@@ -1124,6 +1213,18 @@ class HaStromSettingsDialog extends HTMLElement {
   }
 
   /* ---------- Bausteine ---------- */
+  _renderIconPicker(d, i) {
+    const cur = d.icon || "";
+    const auto = deviceIcon({ ...d, icon: "" });
+    return `<div class="picker">
+      <div class="pkhead"><b>Symbol wählen</b>
+        <button class="pkauto ${!cur ? "on" : ""}" data-act="pick-icon" data-i="${i}" data-icon=""><ha-icon icon="${esc(auto)}"></ha-icon>Automatisch</button></div>
+      ${ICON_CATALOG.map(([group, icons]) => `<div class="pkgrp">${esc(group)}</div><div class="pkgrid">
+        ${icons.map(([ic, label]) => `<button class="pk ${cur === ic ? "on" : ""}" data-act="pick-icon" data-i="${i}" data-icon="${ic}" title="${esc(label)}"><ha-icon icon="${ic}"></ha-icon><span>${esc(label)}</span></button>`).join("")}
+      </div>`).join("")}
+    </div>`;
+  }
+
   _powerSelect(value, path, autoId, autoText) {
     const list = candidateSensors(this.hass).filter((x) => x.kind === "power");
     const known = list.some((x) => x.id === value);
@@ -1237,14 +1338,15 @@ class HaStromSettingsDialog extends HTMLElement {
     // Geräte
     const devHtml = s.devices.map((d, i) => `
       <div class="item dev">
-        <div class="ic" style="background:${esc(d.color)}"><ha-icon icon="${esc(d.icon)}"></ha-icon></div>
+        <button class="ic" data-act="icon-pick" data-i="${i}" title="Symbol wählen" style="background:${esc(d.color)}"><ha-icon icon="${esc(deviceIcon(d))}"></ha-icon><span class="icedit">${svgIcon(P.pencil, 11)}</span></button>
         <input data-path="devices.${i}.name" placeholder="Name, z. B. Fernseher" value="${esc(d.name)}">
         <button class="iconbtn del" data-act="del-dev" data-i="${i}" title="Entfernen">${svgIcon(P.del)}</button>
         <div class="row2">
           ${this._sensorSelect(d.entity_id, `devices.${i}.entity_id`)}
-          <input data-path="devices.${i}.icon" list="icons" placeholder="mdi:television" value="${esc(d.icon)}">
+          <input data-path="devices.${i}.icon" list="icons" placeholder="Automatisch (${esc(deviceIcon({ ...d, icon: "" }).replace("mdi:", ""))})" value="${esc(d.icon)}">
           <input type="color" data-path="devices.${i}.color" value="${esc(d.color)}" title="Farbe">
         </div>
+        ${this._iconPick === i ? this._renderIconPicker(d, i) : ""}
         <label class="f row2b">Live-Leistung (W)${this._powerSelect(d.power_entity || "", `devices.${i}.power_entity`, d.entity_id ? findPowerSensor(this.hass, d.entity_id) : null)}</label>
         <div class="row3">
           <label class="check"><input type="checkbox" data-path="devices.${i}.invert" data-bool="1" ${d.invert ? "checked" : ""}> Werte umkehren (Stecker verdreht)</label>
@@ -1423,12 +1525,12 @@ class HaStromSettingsDialog extends HTMLElement {
       this._render();
     } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || path === "total_source" || path === "filter_enabled")) {
       this._render();
-    } else if (/^devices\.\d+\.(icon|color)$/.test(path)) {
+    } else if (/^devices\.\d+\.(icon|color|name)$/.test(path)) {
       const i = Number(path.split(".")[1]);
       const box = this.shadowRoot.querySelectorAll(".item.dev .ic")[i];
       if (box) {
         box.style.background = this.settings.devices[i].color;
-        box.querySelector("ha-icon")?.setAttribute("icon", this.settings.devices[i].icon);
+        box.querySelector("ha-icon")?.setAttribute("icon", deviceIcon(this.settings.devices[i]));
       }
     }
   }
@@ -1446,9 +1548,11 @@ class HaStromSettingsDialog extends HTMLElement {
     }
     this._confirm = null;
     if (a === "close") return this._close();
+    if (a === "icon-pick") this._iconPick = this._iconPick === Number(el.dataset.i) ? null : Number(el.dataset.i);
+    if (a === "pick-icon") { s.devices[Number(el.dataset.i)].icon = el.dataset.icon; this._iconPick = null; }
     if (a === "add-main") s.main_sensors.push({ entity_id: "", label: `L${s.main_sensors.length + 1}` });
     if (a === "del-main") s.main_sensors.splice(Number(el.dataset.i), 1);
-    if (a === "add-dev") s.devices.push({ name: "", entity_id: "", icon: "mdi:power-plug", color: PALETTE[s.devices.length % PALETTE.length], invert: false, max_kw: 0 });
+    if (a === "add-dev") s.devices.push({ name: "", entity_id: "", icon: "", color: PALETTE[s.devices.length % PALETTE.length], invert: false, max_kw: 0 });
     if (a === "del-dev") s.devices.splice(Number(el.dataset.i), 1);
     if (a === "import-grid") {
       const ids = prefsGridSensors(this._prefs);
@@ -1458,7 +1562,7 @@ class HaStromSettingsDialog extends HTMLElement {
       let n = 0;
       for (const d of prefsDevices(this._prefs)) {
         if (s.devices.some((x) => x.entity_id === d.entity_id)) continue;
-        s.devices.push({ name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: "mdi:power-plug", color: PALETTE[s.devices.length % PALETTE.length], invert: false, max_kw: 0 });
+        s.devices.push({ name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: "", color: PALETTE[s.devices.length % PALETTE.length], invert: false, max_kw: 0 });
         n++;
       }
       this._msg = "";
@@ -1684,7 +1788,7 @@ class HaStromSettingsDialog extends HTMLElement {
       max_main_kw: Number(s.max_main_kw) || 15,
       main_sensors: s.main_sensors.filter((m) => m.entity_id).map((m, i) => ({ entity_id: m.entity_id, label: m.label || `L${i + 1}` })),
       devices: s.devices.filter((d) => d.entity_id).map((d) => ({
-        name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: d.icon || "mdi:power-plug",
+        name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: d.icon || "",
         color: d.color || "#7c5cff", invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
       })),
     };
@@ -1742,29 +1846,54 @@ ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); cu
 @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)} 70%{box-shadow:0 0 0 7px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
 .warn { position:absolute; top:7px; right:7px; width:8px; height:8px; border-radius:50%; background:#f59e0b; }
 
-/* mittlere Breite: ohne Symbol */
+/* mittlere Breite: kleinerer Blitz */
 @container (max-width: 270px) {
-  .mini { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "val live" "cost live"; column-gap:8px; padding:10px 12px; }
-  .badge { display:none; }
-  .val b { font-size:1.4rem; }
+  .mini { column-gap:9px; padding:10px 12px; }
+  .badge { width:34px; height:34px; border-radius:10px; }
+  .badge svg { width:19px; height:19px; }
+  .val b { font-size:1.35rem; }
   .livebox { padding:6px 9px; gap:6px; }
   .livebox b { font-size:1.05rem; }
 }
-/* schmal (Handy, halbe Breite): zwei Zeilen */
-@container (max-width: 210px) {
-  .mini { grid-template-columns: auto minmax(0,1fr); grid-template-areas: "val val" "cost live"; row-gap:6px; padding:10px 12px; }
-  .val b { font-size:1.35rem; }
+/* schmal (Handy, halbe Breite): Blitz + kWh oben, € und Live unten */
+@container (max-width: 220px) {
+  .mini { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "badge val val" "cost cost live"; row-gap:7px; column-gap:8px; padding:10px 12px; }
+  .badge { width:30px; height:30px; border-radius:9px; }
+  .badge svg { width:17px; height:17px; }
+  .val { align-self:center; }
+  .val b { font-size:1.3rem; }
   .cost { font-size:.8rem; padding:2px 8px; }
   .livebox { justify-self:end; background:none; padding:0; gap:5px; }
   .livebox b { font-size:.95rem; }
   .livebox i { width:7px; height:7px; }
 }
-@container (max-width: 150px) {
+@container (max-width: 160px) {
   .mini { padding:9px 10px; column-gap:6px; }
-  .val b { font-size:1.2rem; }
-  .val span { font-size:.75rem; }
-  .cost { font-size:.74rem; padding:1px 6px; }
-  .livebox b { font-size:.85rem; }
+  .badge { width:26px; height:26px; border-radius:8px; }
+  .badge svg { width:15px; height:15px; }
+  .val b { font-size:1.15rem; }
+  .val span { font-size:.72rem; }
+  .cost { font-size:.72rem; padding:1px 6px; }
+  .livebox b { font-size:.82rem; }
+}
+/* ---------- breite Mini-Karte (über 4 Kacheln) ---------- */
+:host([wide]) { padding-bottom:14px; }
+:host([wide]) ha-card { height:auto; }
+.spark { grid-area: spark; display:none; min-width:0; }
+.spark svg { display:block; width:100%; height:52px; }
+.spark .sb { fill: var(--secondary-text-color, #888); fill-opacity:.35; }
+.spark .sb.now { fill:#f59e0b; fill-opacity:.9; }
+.spark .sb.fut { fill-opacity:.1; }
+.spark .axis { display:flex; justify-content:space-between; font-size:.66rem; color: var(--secondary-text-color); margin-top:3px; padding:0 1px; }
+@container (min-width: 480px) {
+  .mini.wide { grid-template-columns: auto auto minmax(0,1fr) auto; grid-template-areas: "badge val spark live" "badge cost spark live";
+    column-gap:18px; padding:14px 18px; }
+  .mini.wide .badge { width:48px; height:48px; border-radius:14px; }
+  .mini.wide .badge svg { width:26px; height:26px; }
+  .mini.wide .val b { font-size:1.8rem; }
+  .mini.wide .spark { display:block; align-self:center; }
+  .mini.wide .livebox { padding:10px 14px; }
+  .mini.wide .livebox b { font-size:1.4rem; }
 }
 `;
 
@@ -1802,7 +1931,8 @@ class HaStromMiniCard extends HTMLElement {
   disconnectedCallback() { clearInterval(this._timer); }
 
   async _init() {
-    this.shadowRoot.innerHTML = `<style>${MINI_CSS}</style><ha-card><div class="mini" role="button" tabindex="0" aria-label="Stromverbrauch öffnen"></div></ha-card>`;
+    if (this._wide) this.setAttribute("wide", "");
+    this.shadowRoot.innerHTML = `<style>${MINI_CSS}</style><ha-card><div class="mini ${this._wide ? "wide" : ""}" role="button" tabindex="0" aria-label="Stromverbrauch öffnen"></div></ha-card>`;
     this._box = this.shadowRoot.querySelector(".mini");
     this._box.addEventListener("click", () => this._open());
     this._box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._open(); } });
@@ -1846,9 +1976,28 @@ class HaStromMiniCard extends HTMLElement {
       <div class="badge">${svgIcon(P.bolt, 22)}</div>
       <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span class="setup">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div>
       ${configured ? `<div class="costw"><span class="cost">${cost === null ? "–" : fmtEur(cost)}</span></div>` : ""}
+      ${this._wide && configured ? this._renderSpark(d, hasMain) : ""}
       ${configured ? `<div class="livebox ${live === null ? "none" : ""}" title="${live === null ? "Kein Leistungssensor gefunden – in den Einstellungen unter Gesamtverbrauch auswählen" : "Aktueller Stromverbrauch der Wohnung"}">
         <i></i><b data-live="main">${live === null ? "– W" : fmtW(live)}</b></div>` : ""}
       ${d?.anomalies?.length ? `<span class="warn" title="${d.anomalies.length} unplausible Messwerte ignoriert"></span>` : ""}`;
+  }
+
+  /* kleiner Tagesverlauf (stündlich) für die breite Mini-Karte */
+  _renderSpark(d, hasMain) {
+    if (!d) return `<div class="spark"></div>`;
+    const series = hasMain ? d.main.series : d.range.buckets.map((_, i) => d.devices.reduce((a, x) => a + x.series[i], 0));
+    const n = series.length, W = 240, H = 52;
+    const max = Math.max(...series, 0.001);
+    const slot = W / n, bw = slot * 0.62, now = Date.now();
+    const bars = series.map((v, i) => {
+      const b = d.range.buckets[i];
+      const cls = b.start > now ? "fut" : now < b.end ? "now" : "";
+      const h = b.start > now ? 2 : Math.max(2, (v / max) * (H - 2));
+      const hr = new Date(b.start).getHours();
+      return `<rect class="sb ${cls}" x="${(i * slot + (slot - bw) / 2).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" rx="1.5"><title>${pad(hr)}–${pad((hr + 1) % 24)} Uhr: ${fmtKwh(v)} kWh</title></rect>`;
+    }).join("");
+    return `<div class="spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>
+      <div class="axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div></div>`;
   }
 
   _open() {
@@ -1869,6 +2018,12 @@ class HaStromMiniCard extends HTMLElement {
     this._popup = pop;
     document.body.appendChild(pop);
   }
+}
+
+class HaStromMiniWideCard extends HaStromMiniCard {
+  constructor() { super(); this._wide = true; }
+  getCardSize() { return 2; }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 }
 
 const POPUP_CSS = `
@@ -1939,6 +2094,17 @@ if (!customElements.get("ha-strom-mini-card")) {
     type: "ha-strom-mini-card",
     name: "HA-Strom Mini",
     description: "Kompakt: Stromverbrauch heute in kWh und €. Antippen öffnet die große HA-Strom-Übersicht.",
+    preview: false,
+    documentationURL: "https://github.com/domiundergroun/HA-Strom",
+  });
+}
+if (!customElements.get("ha-strom-mini-wide-card")) {
+  customElements.define("ha-strom-mini-wide-card", HaStromMiniWideCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "ha-strom-mini-wide-card",
+    name: "HA-Strom Mini (breit)",
+    description: "Über die ganze Breite (4 Kacheln): Verbrauch heute in kWh und €, Tagesverlauf und Live-Verbrauch. Antippen öffnet die große Übersicht.",
     preview: false,
     documentationURL: "https://github.com/domiundergroun/HA-Strom",
   });

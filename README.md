@@ -7,6 +7,8 @@
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
 - **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
+- **Symbol-Katalog**: über 60 Symbole zum Antippen; passende Symbole werden automatisch nach dem Gerätenamen gewählt (z. B. 3D-Drucker, Beamer, Weihnachtsbeleuchtung, Netzwerk, Kühlschrank …)
+- **Mini-Karte breit „HA-Strom Mini (breit)“**: über die ganze Breite (4 Kacheln) mit Tagesverlauf und Abstand zur nächsten Karte
 - **Mini-Karte „HA-Strom Mini“**: Stromverbrauch heute in kWh und € plus aktueller Gesamtverbrauch in W – antippen öffnet die große Übersicht
 - **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
 - Gesamtverbrauch wahlweise aus **Gesamtzähler**, **Summe der Geräte** oder dem **Energie-Dashboard** von Home Assistant
@@ -33,13 +35,14 @@
 Danach:
 1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „HA-Strom“*
 2. Dashboard bearbeiten → *Karte hinzufügen* → **HA-Strom** (oder YAML: `type: custom:ha-strom-card`)
-   - Kompakt: **HA-Strom Mini** (`type: custom:ha-strom-mini-card`). Optional `navigation_path: /dashboard-strom/0`, falls der Klick statt des Fensters eine eigene Dashboard-Seite öffnen soll.
+   - Kompakt: **HA-Strom Mini** (`type: custom:ha-strom-mini-card`) oder **HA-Strom Mini (breit)** (`type: custom:ha-strom-mini-wide-card`). Optional `navigation_path: /dashboard-strom/0`, falls der Klick statt des Fensters eine eigene Dashboard-Seite öffnen soll.
 3. Auf das ⚙️ in der Karte tippen und Zähler, Geräte und Strompreis einstellen.
 
 > Die Sensoren brauchen eine `state_class` (z. B. `total_increasing`), sonst speichert Home Assistant keine Statistik. Die Einstellungs-Maske markiert solche Sensoren mit ⚠.
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.6.0** – Symbol-Katalog mit automatischer Zuordnung nach Gerätename; Blitz bleibt in der Mini-Karte auch auf dem Handy; neue Karte „HA-Strom Mini (breit)“ über 4 Kacheln mit Tagesverlauf und Abstand nach unten
 - **1.5.0** – Breite Ansicht (z. B. Panel- oder Tablet-Dashboard): Zeitraum-Tasten in der Kopfzeile, Zusammenfassung links neben einem höheren Diagramm, Geräte als Kacheln in mehreren Spalten
 - **1.4.2** – Mini-Karte passt sich der Breite an: auf dem Handy (halbe Breite) zweizeilig, mittlere Breite ohne Symbol, breit wie bisher
 - **1.4.1** – Mini-Karte: ohne Überschrift und Pfeil, Live-Gesamtverbrauch der Wohnung groß rechts
