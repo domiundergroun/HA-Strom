@@ -6,6 +6,7 @@
 
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
+- **Mini-Karte „HA-Strom Mini“**: nur Stromverbrauch heute in kWh und € (plus Live-Leistung) – antippen öffnet die große Übersicht
 - **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
 - Gesamtverbrauch wahlweise aus **Gesamtzähler**, **Summe der Geräte** oder dem **Energie-Dashboard** von Home Assistant
 - Zähler und Geräte mit einem Klick **aus dem Energie-Dashboard importieren**
@@ -31,12 +32,14 @@
 Danach:
 1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „HA-Strom“*
 2. Dashboard bearbeiten → *Karte hinzufügen* → **HA-Strom** (oder YAML: `type: custom:ha-strom-card`)
+   - Kompakt: **HA-Strom Mini** (`type: custom:ha-strom-mini-card`). Optional `title: Strom heute` oder `navigation_path: /dashboard-strom/0`, falls der Klick statt des Fensters eine eigene Dashboard-Seite öffnen soll.
 3. Auf das ⚙️ in der Karte tippen und Zähler, Geräte und Strompreis einstellen.
 
 > Die Sensoren brauchen eine `state_class` (z. B. `total_increasing`), sonst speichert Home Assistant keine Statistik. Die Einstellungs-Maske markiert solche Sensoren mit ⚠.
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.3.0** – Neue Mini-Karte „HA-Strom Mini“: Tagesverbrauch in kWh und €, Antippen öffnet die große Übersicht als Fenster
 - **1.2.0** – Backup-System wie beim Kochbuch: Sicherung als ZIP herunterladen/einspielen, automatisches Backup per FTP/FTPS aufs Netzwerklaufwerk (täglich/wöchentlich, Uhrzeit, Anzahl aufbewahren, Verbindung testen, Jetzt sichern)
 - **1.1.0** – Quelle für Gesamtverbrauch wählbar (Zähler / Geräte / Energie-Dashboard), Import aus dem Energie-Dashboard, Fehlwert-Schutz, Messwert-Editor mit Ausreißer-Suche, Backup-System, einklappbare Einstellungen
 - **1.0.0** – Erste Version

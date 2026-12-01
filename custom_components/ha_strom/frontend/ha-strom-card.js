@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.2.0";
+const HA_STROM_VERSION = "1.3.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -28,6 +28,7 @@ const P = {
   zip: "M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2m0 12h-4v-2h-2v2H4V8h10v2h2V8h4zm-4-6v-2h2v2zm-2 0h2v2h-2zm4 4h-2v-2h2z",
   nas: "M4 5c-1.11 0-2 .89-2 2v10c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V7c0-1.11-.89-2-2-2zm.5 2a1 1 0 0 1 1 1 1 1 0 0 1-1 1 1 1 0 0 1-1-1 1 1 0 0 1 1-1M7 7h13v10H7zm1 1v8h3V8zm4 0v8h3V8zm4 0v8h3V8zM9 9h1v1H9zm4 0h1v1h-1zm4 0h1v1h-1z",
   lan: "M4 1c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2H1v2h12V9h-3c1.11 0 2-.89 2-2V3c0-1.11-.89-2-2-2zm0 2h6v4H4zM3 13v7h7v-2H5v-5zm11 0c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2h-3v2h12v-2h-3c1.11 0 2-.89 2-2v-4c0-1.11-.89-2-2-2zm0 2h6v4h-6z",
+  chevronRight: "M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -1566,6 +1567,181 @@ function errText(err) {
   return err?.message || err?.code || String(err);
 }
 
+/* ------------------------------------------------------------------ */
+/*  Mini-Karte: nur Tagesverbrauch, Klick öffnet die große Karte        */
+/* ------------------------------------------------------------------ */
+const MINI_CSS = `
+:host { display:block; }
+ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); cursor:pointer; height:100%; box-sizing:border-box; }
+.mini { position:relative; display:flex; align-items:center; gap:12px; padding:12px 14px; color:#fff; height:100%; box-sizing:border-box;
+  background: radial-gradient(120% 160% at 100% 0%, #7c3aed 0%, rgba(124,58,237,0) 55%), linear-gradient(150deg,#141b3d 0%,#23206b 55%,#3b1f8f 100%);
+  transition: filter .2s; }
+.mini:hover { filter: brightness(1.08); }
+.mini:active { filter: brightness(.95); }
+.badge { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex:none;
+  background: linear-gradient(135deg,#ffb300,#ff6d00); box-shadow: 0 6px 16px -6px rgba(255,109,0,.7); }
+.txt { flex:1; min-width:0; }
+.lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; opacity:.75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.val { display:flex; align-items:baseline; gap:5px; margin-top:1px; }
+.val b { font-size:1.6rem; font-weight:750; letter-spacing:-.02em; line-height:1.1; font-variant-numeric: tabular-nums; }
+.val span { font-size:.85rem; opacity:.75; font-weight:600; }
+.right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+.cost { padding:5px 10px; border-radius:999px; font-weight:750; font-size:.95rem; background: linear-gradient(135deg,#ffb300,#ff7a00); color:#1b1035; white-space:nowrap; }
+.live { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+.live i { width:6px; height:6px; border-radius:50%; background:#4ade80; }
+.warn { position:absolute; top:6px; right:8px; width:8px; height:8px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px rgba(0,0,0,.25); }
+.hint { opacity:.55; flex:none; margin-left:-4px; }
+`;
+
+class HaStromMiniCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._data = null;
+    this._settings = null;
+  }
+  static getStubConfig() { return {}; }
+  setConfig(config) { this._config = config || {}; }
+  getCardSize() { return 1; }
+  getGridOptions() { return { columns: 6, min_columns: 3, rows: 1, min_rows: 1 }; }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (this._popup) this._popup.hass = hass;
+    if (first) this._init();
+    else if (Date.now() - (this._lastLive || 0) > 15000) { this._lastLive = Date.now(); this._render(); }
+  }
+
+  connectedCallback() {
+    this._timer = setInterval(() => this._load(), 5 * 60 * 1000);
+    if (this._hass && this._settings) this._load();
+  }
+  disconnectedCallback() { clearInterval(this._timer); }
+
+  async _init() {
+    this.shadowRoot.innerHTML = `<style>${MINI_CSS}</style><ha-card><div class="mini" role="button" tabindex="0" aria-label="Stromverbrauch öffnen"></div></ha-card>`;
+    this._box = this.shadowRoot.querySelector(".mini");
+    this._box.addEventListener("click", () => this._open());
+    this._box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._open(); } });
+    this._render();
+    await this._loadSettings();
+    this._load();
+  }
+
+  async _loadSettings() {
+    try {
+      const res = await this._hass.callWS({ type: "ha_strom/settings/get" });
+      this._settings = res.settings;
+      if (this._settings.total_source === "energy") this._prefs = await loadEnergyPrefs(this._hass);
+    } catch (e) {
+      try { this._settings = JSON.parse(localStorage.getItem("ha-strom-settings")); } catch (_) { /* leer */ }
+      this._settings = this._settings || { main_sensors: [], devices: [], price_ct: 35 };
+    }
+  }
+
+  _mainDefs() { return mainDefsFor(this._hass, this._settings || {}, this._prefs); }
+
+  async _load() {
+    if (!this._hass || !this._settings) return;
+    try {
+      this._data = await loadEnergy(this._hass, this._settings, buildRange("day", {}), this._mainDefs());
+      this._error = null;
+    } catch (e) { this._error = e?.message || String(e); }
+    this._render();
+  }
+
+  _render() {
+    if (!this._box) return;
+    const s = this._settings || {};
+    const d = this._data;
+    const hasMain = this._mainDefs().length > 0;
+    const total = d ? (hasMain ? d.main.total : d.devices.reduce((a, x) => a + x.total, 0)) : null;
+    const cost = total !== null ? total * (Number(s.price_ct) || 0) / 100 : null;
+    let live = null;
+    if (s.total_source !== "devices") {
+      const lives = this._mainDefs().map((m) => livePowerW(this._hass, m.entity_id));
+      if (lives.length && lives.every((v) => v !== null)) live = lives.reduce((a, b) => a + b, 0);
+      if (s.main_power_sensor) live = livePowerW(this._hass, s.main_power_sensor) ?? live;
+    }
+    const configured = hasMain || (s.devices || []).some((x) => x.entity_id);
+    const title = this._config?.title || "Strom heute";
+    this._box.innerHTML = `
+      <div class="badge">${svgIcon(P.bolt, 22)}</div>
+      <div class="txt"><div class="lbl">${esc(title)}</div>
+        <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span style="opacity:.85">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div></div>
+      ${configured ? `<div class="right"><span class="cost">${cost === null ? "–" : fmtEur(cost)}</span>
+        ${live !== null ? `<span class="live"><i></i>${fmtW(live)}</span>` : ""}</div>` : ""}
+      <span class="hint">${svgIcon(P.chevronRight, 20)}</span>
+      ${d?.anomalies?.length ? `<span class="warn" title="${d.anomalies.length} unplausible Messwerte ignoriert"></span>` : ""}`;
+  }
+
+  _open() {
+    const nav = this._config?.navigation_path;
+    if (nav) {
+      history.pushState(null, "", nav);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    if (this._popup) return;
+    const pop = document.createElement("ha-strom-popup");
+    pop.hass = this._hass;
+    pop.onClose = async () => {
+      this._popup = null;
+      await this._loadSettings();
+      this._load();
+    };
+    this._popup = pop;
+    document.body.appendChild(pop);
+  }
+}
+
+const POPUP_CSS = `
+:host { position:fixed; inset:0; z-index:900; display:flex; align-items:center; justify-content:center; }
+.backdrop { position:absolute; inset:0; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); animation: fade .2s; }
+@keyframes fade { from{opacity:0} to{opacity:1} }
+@keyframes up { from{opacity:0; transform: translateY(18px) scale(.98)} to{opacity:1; transform:none} }
+.wrap { position:relative; width:min(520px, 100vw); max-height: 94vh; overflow:auto; border-radius:20px; animation: up .25s ease;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45); background: var(--card-background-color, #1c1f26); }
+.bar { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; padding:8px 10px 0 16px;
+  background: var(--card-background-color, #1c1f26); }
+.grab { width:40px; height:5px; border-radius:5px; background: rgba(127,127,127,.45); position:absolute; left:50%; top:6px; transform: translateX(-50%); display:none; }
+.bar span { font-size:.78rem; color: var(--secondary-text-color, #999); font-weight:600; }
+.x { width:34px; height:34px; border-radius:50%; border:none; cursor:pointer; display:grid; place-items:center;
+  background: var(--secondary-background-color, rgba(127,127,127,.15)); color: var(--secondary-text-color, #aaa); }
+.wrap ha-strom-card { --ha-card-box-shadow: none; }
+@media (max-width: 600px) { :host { align-items:flex-end; } .wrap { width:100vw; max-height:92vh; border-radius:20px 20px 0 0; } .grab { display:block; } .bar { padding-top:14px; } }
+ha-strom-card { display:block; }
+`;
+class HaStromPopup extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  set hass(h) { this._hass = h; if (this._card) this._card.hass = h; }
+  connectedCallback() {
+    const ha = document.querySelector("home-assistant");
+    if (ha) {
+      const cs = getComputedStyle(ha);
+      for (const v of ["--card-background-color", "--primary-text-color", "--secondary-text-color", "--secondary-background-color",
+        "--divider-color", "--primary-color", "--error-color", "--warning-color", "--ha-card-background", "--paper-font-body1_-_font-family"]) {
+        const val = cs.getPropertyValue(v);
+        if (val) this.style.setProperty(v, val.trim());
+      }
+    }
+    this.shadowRoot.innerHTML = `<style>${POPUP_CSS}</style><div class="backdrop"></div>
+      <div class="wrap" role="dialog" aria-label="Stromverbrauch"><div class="bar"><div class="grab"></div><span>HA-Strom</span><button class="x" title="Schließen">${svgIcon(P.close, 18)}</button></div></div>`;
+    const card = document.createElement("ha-strom-card");
+    card.setConfig({});
+    this.shadowRoot.querySelector(".wrap").appendChild(card);
+    card.hass = this._hass;
+    this._card = card;
+    this.shadowRoot.querySelector(".backdrop").addEventListener("click", () => this._close());
+    this.shadowRoot.querySelector(".x").addEventListener("click", () => this._close());
+    this._key = (e) => { if (e.key === "Escape" && !document.querySelector("ha-strom-settings-dialog")) this._close(); };
+    window.addEventListener("keydown", this._key);
+  }
+  disconnectedCallback() { window.removeEventListener("keydown", this._key); }
+  _close() { this.remove(); this.onClose && this.onClose(); }
+}
+
 if (!customElements.get("ha-strom-settings-dialog")) customElements.define("ha-strom-settings-dialog", HaStromSettingsDialog);
 if (!customElements.get("ha-strom-card")) {
   customElements.define("ha-strom-card", HaStromCard);
@@ -1578,4 +1754,17 @@ if (!customElements.get("ha-strom-card")) {
     documentationURL: "https://github.com/domiundergroun/HA-Strom",
   });
   console.info(`%c HA-STROM %c v${HA_STROM_VERSION} `, "background:#ff7a00;color:#fff;font-weight:700;border-radius:3px 0 0 3px", "background:#23206b;color:#fff;border-radius:0 3px 3px 0");
+}
+
+if (!customElements.get("ha-strom-popup")) customElements.define("ha-strom-popup", HaStromPopup);
+if (!customElements.get("ha-strom-mini-card")) {
+  customElements.define("ha-strom-mini-card", HaStromMiniCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "ha-strom-mini-card",
+    name: "HA-Strom Mini",
+    description: "Kompakt: Stromverbrauch heute in kWh und €. Antippen öffnet die große HA-Strom-Übersicht.",
+    preview: false,
+    documentationURL: "https://github.com/domiundergroun/HA-Strom",
+  });
 }
