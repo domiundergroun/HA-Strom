@@ -2,10 +2,13 @@
 
 DOMAIN = "ha_strom"
 NAME = "HA-Strom"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 STORAGE_KEY = f"{DOMAIN}.settings"
+BACKUP_STORAGE_KEY = f"{DOMAIN}.backups"
 STORAGE_VERSION = 1
+MAX_AUTO_BACKUPS = 10
+MAX_BACKUPS = 50
 
 URL_BASE = "/ha_strom_static"
 CARD_FILENAME = "ha-strom-card.js"
@@ -14,9 +17,13 @@ EVENT_SETTINGS_UPDATED = f"{DOMAIN}_settings_updated"
 
 DEFAULT_SETTINGS: dict = {
     "title": "Stromverbrauch",
+    "total_source": "meter",
     "main_sensors": [],
+    "main_power_sensor": "",
     "price_ct": 35.0,
     "base_fee_month": 0.0,
-    "main_power_sensor": "",
+    "filter_enabled": True,
+    "max_device_kw": 3.7,
+    "max_main_kw": 15.0,
     "devices": [],
 }

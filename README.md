@@ -7,6 +7,12 @@
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
 - **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
+- Gesamtverbrauch wahlweise aus **Gesamtzähler**, **Summe der Geräte** oder dem **Energie-Dashboard** von Home Assistant
+- Zähler und Geräte mit einem Klick **aus dem Energie-Dashboard importieren**
+- **Schutz vor Fehlwerten**: negative oder unmögliche Werte (z. B. verdrehte Messsteckdose) werden erkannt und ausgeblendet; pro Gerät „Werte umkehren“ und eigene Höchstleistung
+- **Messwerte bearbeiten**: einzelne Stundenwerte ansehen, ändern oder löschen, Ausreißer automatisch suchen und in der Datenbank auf 0 setzen
+- **Backup**: automatische Sicherung vor jeder Änderung, eigene Sicherungen, Wiederherstellen, Export/Import als Datei
+- Alle Bereiche der Einstellungen einklappbar
 - „Sonstige Verbraucher“ = Gesamt minus erfasste Geräte
 - Energie-Sensoren (kWh) und Leistungs-Sensoren (W) werden unterstützt – Daten kommen aus der Langzeit-Statistik von Home Assistant
 - Eigenes Logo unter *Geräte & Dienste* (ab HA 2026.3)
@@ -27,7 +33,8 @@ Danach:
 3. Auf das ⚙️ in der Karte tippen und Zähler, Geräte und Strompreis einstellen.
 
 > Die Sensoren brauchen eine `state_class` (z. B. `total_increasing`), sonst speichert Home Assistant keine Statistik. Die Einstellungs-Maske markiert solche Sensoren mit ⚠.
-> Speichern der Einstellungen ist Administratoren vorbehalten.
+> Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.1.0** – Quelle für Gesamtverbrauch wählbar (Zähler / Geräte / Energie-Dashboard), Import aus dem Energie-Dashboard, Fehlwert-Schutz, Messwert-Editor mit Ausreißer-Suche, Backup-System, einklappbare Einstellungen
 - **1.0.0** – Erste Version
