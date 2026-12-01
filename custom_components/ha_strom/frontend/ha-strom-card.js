@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.6.1";
+const HA_STROM_VERSION = "1.7.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -30,6 +30,7 @@ const P = {
   lan: "M4 1c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2H1v2h12V9h-3c1.11 0 2-.89 2-2V3c0-1.11-.89-2-2-2zm0 2h6v4H4zM3 13v7h7v-2H5v-5zm11 0c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2h-3v2h12v-2h-3c1.11 0 2-.89 2-2v-4c0-1.11-.89-2-2-2zm0 2h6v4h-6z",
   chevronRight: "M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z",
   pencil: "M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75z",
+  chevronLeft: "M15.41 16.58 10.83 12l4.58-4.59L14 6l-6 6 6 6z",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -243,7 +244,7 @@ function candidateSensors(hass) {
 /* ------------------------------------------------------------------ */
 /*  Zeitraum                                                          */
 /* ------------------------------------------------------------------ */
-function buildRange(period, custom) {
+function buildRange(period, custom, monthOffset = 0) {
   const now = new Date();
   let start, end, step;
   if (period === "day") {
@@ -251,8 +252,8 @@ function buildRange(period, custom) {
     end = new Date(start); end.setDate(end.getDate() + 1);
     step = "hour";
   } else if (period === "month") {
-    start = new Date(now.getFullYear(), now.getMonth(), 1);
-    end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    start = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+    end = new Date(now.getFullYear(), now.getMonth() + monthOffset + 1, 1);
     step = "day";
   } else if (period === "year") {
     start = new Date(now.getFullYear(), 0, 1);
@@ -461,6 +462,13 @@ header { display:flex; align-items:center; gap:12px; }
 .tab { border:none; background:transparent; color: var(--secondary-text-color); font: inherit; font-size:.86rem; font-weight:600;
   padding:8px 4px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition: background .2s, color .2s; }
 .tab.active { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.mnav { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px; border-radius:14px; background: var(--hs-surface); }
+.mbtn { width:40px; height:36px; border:none; border-radius:10px; cursor:pointer; display:grid; place-items:center; background: var(--card-background-color, #fff);
+  color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.mbtn:disabled { opacity:.35; cursor:default; box-shadow:none; background:transparent; }
+.mname { font-size:1.02rem; display:flex; align-items:center; gap:8px; color: var(--primary-text-color); }
+.mname b { font-weight:700; }
+.mnow { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 7px; border-radius:999px; background: rgba(245,158,11,.16); }
 .custom { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
 .custom label { display:flex; flex-direction:column; font-size:.75rem; color: var(--secondary-text-color); gap:3px; flex:1; min-width:120px; }
 .custom input { font: inherit; padding:8px 10px; border-radius:10px; border:1px solid var(--divider-color, #ccc);
@@ -697,6 +705,7 @@ class HaStromCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._period = "day";
+    this._monthOffset = 0;
     const now = new Date();
     this._custom = { from: toDateInput(new Date(now.getFullYear(), now.getMonth(), 1)), to: toDateInput(now) };
     this._settings = null;
@@ -779,7 +788,7 @@ class HaStromCard extends HTMLElement {
 
   async _load() {
     if (!this._hass || !this._settings) return;
-    const range = buildRange(this._period, this._custom);
+    const range = buildRange(this._period, this._custom, this._monthOffset);
     this._loading = true;
     this._render();
     const token = (this._token = Symbol());
@@ -825,7 +834,12 @@ class HaStromCard extends HTMLElement {
     if (!el) return;
     const a = el.dataset.action;
     if (a === "period") {
+      if (el.dataset.period !== "month" || this._period !== "month") this._monthOffset = 0;
       this._period = el.dataset.period;
+      this._load();
+    } else if (a === "mprev" || a === "mnext") {
+      this._monthOffset = Math.min(0, this._monthOffset + (a === "mnext" ? 1 : -1));
+      this._data = null;
       this._load();
     } else if (a === "apply") {
       this._load();
@@ -842,12 +856,22 @@ class HaStromCard extends HTMLElement {
     return mainDefsFor(this._hass, this._settings || {}, this._prefs);
   }
 
+  _periodWord() {
+    if (this._period === "day") return { share: "von heute", kwh: "heute" };
+    if (this._period === "month") return this._monthOffset === 0 ? { share: "im Monat", kwh: "diesen Monat" } : { share: "im Monat", kwh: "im Monat" };
+    if (this._period === "year") return { share: "im Jahr", kwh: "dieses Jahr" };
+    return { share: "im Zeitraum", kwh: "im Zeitraum" };
+  }
+
   _subtitle(range) {
     const now = new Date();
     if (this._period === "day") {
       return "Heute · " + now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     }
-    if (this._period === "month") return `${MONTHS_LONG[now.getMonth()]} ${now.getFullYear()}`;
+    if (this._period === "month") {
+      const m = range.start;
+      return this._monthOffset === 0 ? `Aktueller Monat · ${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}` : `${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`;
+    }
     if (this._period === "year") return `Jahr ${now.getFullYear()}`;
     const endIncl = new Date(range.end.getTime() - 1);
     return `${fmtDate(range.start)} – ${fmtDate(endIncl)}`;
@@ -865,7 +889,7 @@ class HaStromCard extends HTMLElement {
     if (!this._wrap) return;
     const s = this._settings || {};
     const price = (Number(s.price_ct) || 0) / 100;
-    const range = this._data?.range || buildRange(this._period, this._custom);
+    const range = this._data?.range || buildRange(this._period, this._custom, this._monthOffset);
     const d = this._data;
     const hasMain = this._mainDefs().length > 0;
     const hasDevs = (s.devices || []).some((x) => x.entity_id);
@@ -880,6 +904,16 @@ class HaStromCard extends HTMLElement {
         <label>Bis<input type="date" data-custom="to" value="${this._custom.to}" max="${toDateInput(new Date())}"></label>
         <button class="btn" data-action="apply">Anzeigen</button>
       </div>` : "";
+
+    let mnav = "";
+    if (this._period === "month") {
+      const m = buildRange("month", {}, this._monthOffset).start;
+      mnav = `<div class="mnav">
+        <button class="mbtn" data-action="mprev" title="Vorheriger Monat">${svgIcon(P.chevronLeft, 22)}</button>
+        <div class="mname"><b>${MONTHS_LONG[m.getMonth()]}</b> ${m.getFullYear()}${this._monthOffset === 0 ? `<span class="mnow">aktuell</span>` : ""}</div>
+        <button class="mbtn" data-action="mnext" title="Nächster Monat" ${this._monthOffset >= 0 ? "disabled" : ""}>${svgIcon(P.chevronRight, 22)}</button>
+      </div>`;
+    }
 
     let body = "";
     if (!hasMain && !hasDevs) {
@@ -901,7 +935,7 @@ class HaStromCard extends HTMLElement {
         <button class="iconbtn gear" data-action="settings" title="Einstellungen">${svgIcon(P.cog, 22)}</button>
       </header>
       <div class="tabs">${tabs}</div>
-      ${custom}
+      ${custom}${mnav}
       ${backendHint}
       ${this._error ? `<div class="err">Fehler beim Laden: ${esc(this._error)}</div>` : ""}
       <div class="body ${this._loading && !d ? "loading" : ""}">${body}</div>
@@ -1106,7 +1140,7 @@ class HaStromCard extends HTMLElement {
         <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(deviceIcon(x))}"></ha-icon></div>
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
-          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % von heute</span></div>
+          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % ${this._periodWord().share}</span></div>
           <div class="dbar"><i style="width:${(x.total / max) * 100}%;background:${esc(color)};opacity:.75"></i></div>
         </div>
         <div class="dright"><div class="dkwh">${fmtKwh(x.total)} <small>kWh</small></div><div class="deur">${fmtEur(x.total * price)}</div>
@@ -1126,7 +1160,7 @@ class HaStromCard extends HTMLElement {
           ${restLive !== null ? `<div class="lw ${restLive >= 2 ? "on" : ""}" data-live="rest">${svgIcon(P.bolt, 12)}<span>${fmtW(restLive)}</span></div>` : ""}</div>
       </div>`;
     }
-    return `<div class="sect"><h3>Geräte</h3><span class="hint">${hasMain ? `${fmtNum(covered, 0)} % einzeln erfasst · ` : ""}kWh heute · Leistung jetzt</span></div>
+    return `<div class="sect"><h3>Geräte</h3><span class="hint">${hasMain ? `${fmtNum(covered, 0)} % einzeln erfasst · ` : ""}kWh ${this._periodWord().kwh} · Leistung jetzt</span></div>
       <div class="devs">${sorted.map(row).join("")}${rest}</div>`;
   }
 

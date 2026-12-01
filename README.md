@@ -4,7 +4,7 @@
 
 Übersichtskarte für den Stromverbrauch in Home Assistant: Gesamtverbrauch der Wohnung (auch 3 Phasen L1/L2/L3), darunter die einzelnen Geräte – jeweils mit kWh und Kosten.
 
-- **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
+- **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck; in der Monatsansicht mit Monatsnamen und Pfeilen zum Durchblättern
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
 - **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
 - **Symbol-Katalog**: über 60 Symbole zum Antippen; passende Symbole werden automatisch nach dem Gerätenamen gewählt (z. B. 3D-Drucker, Beamer, Weihnachtsbeleuchtung, Netzwerk, Kühlschrank …)
@@ -42,6 +42,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.7.0** – Monatsansicht mit Monatsnamen (z. B. „November 2026“) und Pfeilen zum Vor- und Zurückblättern; Angaben bei den Geräten passen sich dem Zeitraum an („% im Monat“ statt „% von heute“)
 - **1.6.1** – Tooltip im Diagramm gut lesbar (neben dem Balken, heller Hintergrund, größere Schrift, inkl. „Sonstige“); hellere Flächen für bessere Lesbarkeit; Balken gestapelt mit dem größten Verbraucher unten
 - **1.6.0** – Symbol-Katalog mit automatischer Zuordnung nach Gerätename; Blitz bleibt in der Mini-Karte auch auf dem Handy; neue Karte „HA-Strom Mini (breit)“ über 4 Kacheln mit Tagesverlauf und Abstand nach unten
 - **1.5.0** – Breite Ansicht (z. B. Panel- oder Tablet-Dashboard): Zeitraum-Tasten in der Kopfzeile, Zusammenfassung links neben einem höheren Diagramm, Geräte als Kacheln in mehreren Spalten
