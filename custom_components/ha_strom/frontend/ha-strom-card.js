@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.7.0";
+const HA_STROM_VERSION = "1.7.1";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -244,16 +244,16 @@ function candidateSensors(hass) {
 /* ------------------------------------------------------------------ */
 /*  Zeitraum                                                          */
 /* ------------------------------------------------------------------ */
-function buildRange(period, custom, monthOffset = 0) {
+function buildRange(period, custom, offset = 0) {
   const now = new Date();
   let start, end, step;
   if (period === "day") {
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     end = new Date(start); end.setDate(end.getDate() + 1);
     step = "hour";
   } else if (period === "month") {
-    start = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
-    end = new Date(now.getFullYear(), now.getMonth() + monthOffset + 1, 1);
+    start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 1);
     step = "day";
   } else if (period === "year") {
     start = new Date(now.getFullYear(), 0, 1);
@@ -457,7 +457,7 @@ header { display:flex; align-items:center; gap:12px; }
 .iconbtn:hover { color: var(--primary-text-color); }
 .iconbtn.gear:hover svg { transform: rotate(60deg); }
 .iconbtn svg { transition: transform .35s ease; }
-.tabs { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; padding:4px; border-radius:14px;
+.tabs { display:grid; grid-template-columns: 1fr 1fr 1fr 52px; gap:4px; padding:4px; border-radius:14px;
   background: var(--hs-surface); }
 .tab { border:none; background:transparent; color: var(--secondary-text-color); font: inherit; font-size:.86rem; font-weight:600;
   padding:8px 4px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition: background .2s, color .2s; }
@@ -552,10 +552,13 @@ header { display:flex; align-items:center; gap:12px; }
   .devs { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
 }
 @container (min-width: 900px) {
-  .wrap { padding:20px 22px; gap:18px; display:grid; grid-template-columns: minmax(0,1fr) minmax(380px, 520px); align-items:center; }
+  .wrap { padding:20px 22px; gap:18px; display:grid; grid-template-columns: auto minmax(0,1fr) minmax(340px, 460px) auto; align-items:center; column-gap:14px; }
   .wrap > * { grid-column: 1 / -1; }
-  .wrap > header { grid-column: 1; }
-  .wrap > .tabs { grid-column: 2; }
+  .wrap > header { display:contents; }
+  header > .badge { grid-row:1; grid-column:1; }
+  header > .htext { grid-row:1; grid-column:2; }
+  .wrap > .tabs { grid-row:1; grid-column:3; }
+  header > .gear { grid-row:1; grid-column:4; }
   .hero { display:grid; grid-template-columns: 290px minmax(0,1fr); grid-template-areas: "top chart" "meta chart" "phases chart"; grid-template-rows: auto auto 1fr;
     column-gap:32px; padding:22px 24px 14px; }
   .hero::after { display:none; }
@@ -705,7 +708,7 @@ class HaStromCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._period = "day";
-    this._monthOffset = 0;
+    this._offset = 0;
     const now = new Date();
     this._custom = { from: toDateInput(new Date(now.getFullYear(), now.getMonth(), 1)), to: toDateInput(now) };
     this._settings = null;
@@ -788,7 +791,7 @@ class HaStromCard extends HTMLElement {
 
   async _load() {
     if (!this._hass || !this._settings) return;
-    const range = buildRange(this._period, this._custom, this._monthOffset);
+    const range = buildRange(this._period, this._custom, this._offset);
     this._loading = true;
     this._render();
     const token = (this._token = Symbol());
@@ -834,11 +837,11 @@ class HaStromCard extends HTMLElement {
     if (!el) return;
     const a = el.dataset.action;
     if (a === "period") {
-      if (el.dataset.period !== "month" || this._period !== "month") this._monthOffset = 0;
+      if (el.dataset.period !== this._period) this._offset = 0;
       this._period = el.dataset.period;
       this._load();
-    } else if (a === "mprev" || a === "mnext") {
-      this._monthOffset = Math.min(0, this._monthOffset + (a === "mnext" ? 1 : -1));
+    } else if (a === "prev" || a === "next") {
+      this._offset = Math.min(0, this._offset + (a === "next" ? 1 : -1));
       this._data = null;
       this._load();
     } else if (a === "apply") {
@@ -857,8 +860,8 @@ class HaStromCard extends HTMLElement {
   }
 
   _periodWord() {
-    if (this._period === "day") return { share: "von heute", kwh: "heute" };
-    if (this._period === "month") return this._monthOffset === 0 ? { share: "im Monat", kwh: "diesen Monat" } : { share: "im Monat", kwh: "im Monat" };
+    if (this._period === "day") return { share: this._offset === 0 ? "von heute" : "am Tag", kwh: "heute" };
+    if (this._period === "month") return this._offset === 0 ? { share: "im Monat", kwh: "diesen Monat" } : { share: "im Monat", kwh: "im Monat" };
     if (this._period === "year") return { share: "im Jahr", kwh: "dieses Jahr" };
     return { share: "im Zeitraum", kwh: "im Zeitraum" };
   }
@@ -866,11 +869,14 @@ class HaStromCard extends HTMLElement {
   _subtitle(range) {
     const now = new Date();
     if (this._period === "day") {
-      return "Heute · " + now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+      const dl = range.start.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+      if (this._offset === 0) return "Heute · " + dl;
+      if (this._offset === -1) return "Gestern · " + dl;
+      return range.start.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     }
     if (this._period === "month") {
       const m = range.start;
-      return this._monthOffset === 0 ? `Aktueller Monat · ${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}` : `${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`;
+      return this._offset === 0 ? `Aktueller Monat · ${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}` : `${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`;
     }
     if (this._period === "year") return `Jahr ${now.getFullYear()}`;
     const endIncl = new Date(range.end.getTime() - 1);
@@ -889,14 +895,14 @@ class HaStromCard extends HTMLElement {
     if (!this._wrap) return;
     const s = this._settings || {};
     const price = (Number(s.price_ct) || 0) / 100;
-    const range = this._data?.range || buildRange(this._period, this._custom, this._monthOffset);
+    const range = this._data?.range || buildRange(this._period, this._custom, this._offset);
     const d = this._data;
     const hasMain = this._mainDefs().length > 0;
     const hasDevs = (s.devices || []).some((x) => x.entity_id);
 
     const tabs = [
-      ["day", "Heute"], ["month", "Monat"], ["year", "Jahr"], ["custom", `${svgIcon(P.cal, 16)}<span>Zeitraum</span>`],
-    ].map(([k, l]) => `<button class="tab ${this._period === k ? "active" : ""}" data-action="period" data-period="${k}">${l}</button>`).join("");
+      ["day", "Heute"], ["month", "Monat"], ["year", "Jahr"], ["custom", svgIcon(P.cal, 19)],
+    ].map(([k, l]) => `<button class="tab ${k === "custom" ? "icon" : ""} ${this._period === k ? "active" : ""}" data-action="period" data-period="${k}" ${k === "custom" ? `title="Zeitraum wählen" aria-label="Zeitraum wählen"` : ""}>${l}</button>`).join("");
 
     const custom = this._period === "custom" ? `
       <div class="custom">
@@ -906,12 +912,17 @@ class HaStromCard extends HTMLElement {
       </div>` : "";
 
     let mnav = "";
-    if (this._period === "month") {
-      const m = buildRange("month", {}, this._monthOffset).start;
+    if (this._period === "month" || this._period === "day") {
+      const isDay = this._period === "day";
+      const m = buildRange(this._period, {}, this._offset).start;
+      const tag = this._offset === 0 ? (isDay ? "heute" : "aktuell") : isDay && this._offset === -1 ? "gestern" : "";
+      const label = isDay
+        ? `<b>${m.toLocaleDateString("de-DE", { weekday: "long" })}</b> ${m.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: m.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined })}`
+        : `<b>${MONTHS_LONG[m.getMonth()]}</b> ${m.getFullYear()}`;
       mnav = `<div class="mnav">
-        <button class="mbtn" data-action="mprev" title="Vorheriger Monat">${svgIcon(P.chevronLeft, 22)}</button>
-        <div class="mname"><b>${MONTHS_LONG[m.getMonth()]}</b> ${m.getFullYear()}${this._monthOffset === 0 ? `<span class="mnow">aktuell</span>` : ""}</div>
-        <button class="mbtn" data-action="mnext" title="Nächster Monat" ${this._monthOffset >= 0 ? "disabled" : ""}>${svgIcon(P.chevronRight, 22)}</button>
+        <button class="mbtn" data-action="prev" title="${isDay ? "Vorheriger Tag" : "Vorheriger Monat"}">${svgIcon(P.chevronLeft, 22)}</button>
+        <div class="mname">${label}${tag ? `<span class="mnow">${tag}</span>` : ""}</div>
+        <button class="mbtn" data-action="next" title="${isDay ? "Nächster Tag" : "Nächster Monat"}" ${this._offset >= 0 ? "disabled" : ""}>${svgIcon(P.chevronRight, 22)}</button>
       </div>`;
     }
 
@@ -939,7 +950,7 @@ class HaStromCard extends HTMLElement {
       ${backendHint}
       ${this._error ? `<div class="err">Fehler beim Laden: ${esc(this._error)}</div>` : ""}
       <div class="body ${this._loading && !d ? "loading" : ""}">${body}</div>
-      <div class="foot"><span>${d ? `Stand ${new Date(d.loadedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : "Lade …"}</span><span>${fmtNum((Number(s.price_ct) || 0), 2)} ct/kWh</span></div>
+      <div class="foot"><span>${d ? `Stand ${new Date(d.loadedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : "Lade …"}</span></div>
     `;
     this._fixChart();
   }
@@ -1160,7 +1171,7 @@ class HaStromCard extends HTMLElement {
           ${restLive !== null ? `<div class="lw ${restLive >= 2 ? "on" : ""}" data-live="rest">${svgIcon(P.bolt, 12)}<span>${fmtW(restLive)}</span></div>` : ""}</div>
       </div>`;
     }
-    return `<div class="sect"><h3>Geräte</h3><span class="hint">${hasMain ? `${fmtNum(covered, 0)} % einzeln erfasst · ` : ""}kWh ${this._periodWord().kwh} · Leistung jetzt</span></div>
+    return `<div class="sect"><h3>Geräte</h3>${hasMain ? `<span class="hint">${fmtNum(covered, 0)} % einzeln erfasst</span>` : ""}</div>
       <div class="devs">${sorted.map(row).join("")}${rest}</div>`;
   }
 
