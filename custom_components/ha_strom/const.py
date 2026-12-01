@@ -2,13 +2,11 @@
 
 DOMAIN = "ha_strom"
 NAME = "HA-Strom"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 STORAGE_KEY = f"{DOMAIN}.settings"
-BACKUP_STORAGE_KEY = f"{DOMAIN}.backups"
+BACKUP_STORAGE_KEY = f"{DOMAIN}.ftp_backup"
 STORAGE_VERSION = 1
-MAX_AUTO_BACKUPS = 10
-MAX_BACKUPS = 50
 
 URL_BASE = "/ha_strom_static"
 CARD_FILENAME = "ha-strom-card.js"

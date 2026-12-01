@@ -11,7 +11,8 @@
 - Zähler und Geräte mit einem Klick **aus dem Energie-Dashboard importieren**
 - **Schutz vor Fehlwerten**: negative oder unmögliche Werte (z. B. verdrehte Messsteckdose) werden erkannt und ausgeblendet; pro Gerät „Werte umkehren“ und eigene Höchstleistung
 - **Messwerte bearbeiten**: einzelne Stundenwerte ansehen, ändern oder löschen, Ausreißer automatisch suchen und in der Datenbank auf 0 setzen
-- **Backup**: automatische Sicherung vor jeder Änderung, eigene Sicherungen, Wiederherstellen, Export/Import als Datei
+- **Sicherung als ZIP** herunterladen und wieder einspielen (Zähler, Geräte, Strompreis, alle Einstellungen)
+- **Automatisches Backup aufs NAS** per FTP/FTPS, täglich oder wöchentlich, alte Sicherungen werden aufgeräumt – wie beim Kochbuch
 - Alle Bereiche der Einstellungen einklappbar
 - „Sonstige Verbraucher“ = Gesamt minus erfasste Geräte
 - Energie-Sensoren (kWh) und Leistungs-Sensoren (W) werden unterstützt – Daten kommen aus der Langzeit-Statistik von Home Assistant
@@ -36,5 +37,6 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.2.0** – Backup-System wie beim Kochbuch: Sicherung als ZIP herunterladen/einspielen, automatisches Backup per FTP/FTPS aufs Netzwerklaufwerk (täglich/wöchentlich, Uhrzeit, Anzahl aufbewahren, Verbindung testen, Jetzt sichern)
 - **1.1.0** – Quelle für Gesamtverbrauch wählbar (Zähler / Geräte / Energie-Dashboard), Import aus dem Energie-Dashboard, Fehlwert-Schutz, Messwert-Editor mit Ausreißer-Suche, Backup-System, einklappbare Einstellungen
 - **1.0.0** – Erste Version

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import io
+import json
 import logging
-import uuid
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -19,14 +21,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .http_api import HaStromBackupView
+
+from .backup import DEFAULT_BACKUP, BackupError, BackupManager, clean_backup_config, public_backup, test_connection
 from .const import (
     BACKUP_STORAGE_KEY,
     CARD_FILENAME,
     DEFAULT_SETTINGS,
     DOMAIN,
     EVENT_SETTINGS_UPDATED,
-    MAX_AUTO_BACKUPS,
-    MAX_BACKUPS,
     STORAGE_KEY,
     STORAGE_VERSION,
     URL_BASE,
@@ -77,14 +80,14 @@ SETTINGS_SCHEMA = vol.Schema(
 
 
 class StromData:
-    """Hält Einstellungen und Backups und speichert sie dauerhaft."""
+    """Hält Einstellungen und Backup-Konfiguration und speichert sie dauerhaft."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._backup_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, BACKUP_STORAGE_KEY)
         self.settings: dict[str, Any] = SETTINGS_SCHEMA(copy.deepcopy(DEFAULT_SETTINGS))
-        self.backups: list[dict[str, Any]] = []
+        self.backup: dict[str, Any] = copy.deepcopy(DEFAULT_BACKUP)
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()
@@ -93,55 +96,89 @@ class StromData:
                 self.settings = SETTINGS_SCHEMA(stored)
             except vol.Invalid as err:
                 _LOGGER.warning("Gespeicherte Einstellungen ungültig, nutze Standard: %s", err)
-        backups = await self._backup_store.async_load()
-        if backups and isinstance(backups.get("backups"), list):
-            self.backups = backups["backups"]
+        backup = await self._backup_store.async_load()
+        if isinstance(backup, dict):
+            self.backup = {**copy.deepcopy(DEFAULT_BACKUP), **{k: v for k, v in backup.items() if k in DEFAULT_BACKUP}}
 
     async def async_save(self, settings: dict[str, Any]) -> dict[str, Any]:
-        new = SETTINGS_SCHEMA(settings)
-        old = self.settings
-        if new != old and (old.get("main_sensors") or old.get("devices")):
-            # automatische Sicherung des bisherigen Stands
-            self._add_backup(old, "Automatisch vor Änderung", auto=True)
-            await self._save_backups()
-        self.settings = new
+        self.settings = SETTINGS_SCHEMA(settings)
         await self._store.async_save(self.settings)
         self.hass.bus.async_fire(EVENT_SETTINGS_UPDATED, {})
         return self.settings
 
-    def _add_backup(self, settings: dict[str, Any], name: str, auto: bool) -> dict[str, Any]:
-        entry = {
-            "id": uuid.uuid4().hex,
-            "created": dt_util.utcnow().isoformat(),
-            "name": name,
-            "auto": auto,
-            "version": VERSION,
-            "settings": copy.deepcopy(settings),
+    # ------------------------------------------------------------- Sicherung
+    def backup_payload(self) -> dict[str, Any]:
+        return {
+            "format": "ha-strom-backup",
+            "version": 1,
+            "app_version": VERSION,
+            "exported": dt_util.utcnow().isoformat(timespec="seconds"),
+            "settings": self.settings,
         }
-        self.backups.insert(0, entry)
-        autos = [b for b in self.backups if b.get("auto")]
-        for extra in autos[MAX_AUTO_BACKUPS:]:
-            self.backups.remove(extra)
-        del self.backups[MAX_BACKUPS:]
-        return entry
 
-    async def async_create_backup(self, name: str, settings: dict[str, Any] | None) -> dict[str, Any]:
-        data = SETTINGS_SCHEMA(settings) if settings is not None else self.settings
-        entry = self._add_backup(data, name or "Manuelle Sicherung", auto=False)
-        await self._save_backups()
-        return entry
+    async def async_build_backup(self) -> bytes:
+        """Komplette Sicherung als ZIP (Einstellungen, Zähler, Geräte)."""
+        payload = copy.deepcopy(self.backup_payload())
 
-    async def async_delete_backup(self, backup_id: str) -> None:
-        self.backups = [b for b in self.backups if b.get("id") != backup_id]
-        await self._save_backups()
+        def _build() -> bytes:
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("ha-strom.json", json.dumps(payload, ensure_ascii=False, indent=2))
+            return buffer.getvalue()
 
-    async def _save_backups(self) -> None:
-        await self._backup_store.async_save({"backups": self.backups})
+        return await self.hass.async_add_executor_job(_build)
+
+    @staticmethod
+    def read_backup_file(path: str) -> dict[str, Any]:
+        """Liest eine Sicherung (ZIP oder JSON-Datei). Blockierend."""
+        with open(path, "rb") as file:
+            head = file.read(2)
+        if head == b"PK":
+            try:
+                with zipfile.ZipFile(path) as archive:
+                    if "ha-strom.json" not in archive.namelist():
+                        raise ValueError("In der ZIP-Datei fehlt ha-strom.json")
+                    data = json.loads(archive.read("ha-strom.json").decode("utf-8"))
+            except zipfile.BadZipFile as err:
+                raise ValueError("Die ZIP-Datei ist beschädigt") from err
+        else:
+            try:
+                with open(path, encoding="utf-8") as file:
+                    data = json.load(file)
+            except (UnicodeDecodeError, json.JSONDecodeError) as err:
+                raise ValueError("Die Datei ist keine HA-Strom-Sicherung") from err
+        if not isinstance(data, dict) or not isinstance(data.get("settings"), dict) or not (
+            data.get("format") == "ha-strom-backup" or data.get("app") == "ha-strom"
+        ):
+            raise ValueError("Die Datei ist keine HA-Strom-Sicherung")
+        return data
+
+    async def async_restore_backup(self, path: str) -> dict[str, Any]:
+        data = await self.hass.async_add_executor_job(self.read_backup_file, path)
+        try:
+            settings = await self.async_save(data["settings"])
+        except vol.Invalid as err:
+            raise ValueError(f"Die Sicherung enthält ungültige Einstellungen: {err}") from err
+        return {
+            "settings": settings,
+            "main_sensors": len(settings["main_sensors"]),
+            "devices": len(settings["devices"]),
+        }
+
+    # ------------------------------------------------- Automatisches Backup
+    async def async_save_backup_config(self, raw: dict[str, Any]) -> dict[str, Any]:
+        self.backup = clean_backup_config(raw, self.backup)
+        await self._backup_store.async_save(self.backup)
+        return public_backup(self.backup)
+
+    async def async_set_backup_status(self, last: dict[str, Any]) -> None:
+        self.backup["last"] = last
+        await self._backup_store.async_save(self.backup)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Websocket-Befehle registrieren (einmalig)."""
-    for cmd in (ws_get_settings, ws_save_settings, ws_backup_list, ws_backup_create, ws_backup_delete):
+    for cmd in (ws_get_settings, ws_save_settings, ws_backup_get, ws_backup_save, ws_backup_test, ws_backup_run):
         websocket_api.async_register_command(hass, cmd)
     return True
 
@@ -151,12 +188,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = StromData(hass)
     await data.async_load()
     hass.data[DOMAIN] = data
+    manager = BackupManager(hass, data)
+    hass.data[f"{DOMAIN}_backup"] = manager
+    manager.async_start()
 
     # Statische Pfade lassen sich nicht wieder abmelden → nur einmal registrieren.
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL_BASE, str(Path(__file__).parent / "frontend"), cache_headers=False)]
         )
+        hass.http.register_view(HaStromBackupView())
         hass.data[f"{DOMAIN}_static"] = True
 
     frontend.add_extra_js_url(hass, CARD_URL)
@@ -166,6 +207,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Integration entladen."""
     frontend.remove_extra_js_url(hass, CARD_URL)
+    manager = hass.data.pop(f"{DOMAIN}_backup", None)
+    if manager:
+        manager.async_stop()
     hass.data.pop(DOMAIN, None)
     return True
 
@@ -203,45 +247,68 @@ async def ws_save_settings(hass: HomeAssistant, connection: websocket_api.Active
     connection.send_result(msg["id"], {"settings": settings, "version": VERSION})
 
 
-@websocket_api.websocket_command({vol.Required("type"): "ha_strom/backup/list"})
+def _manager(hass: HomeAssistant) -> BackupManager:
+    return hass.data[f"{DOMAIN}_backup"]
+
+
+@websocket_api.websocket_command({vol.Required("type"): "ha_strom/backup/get"})
 @websocket_api.require_admin
 @callback
-def ws_backup_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Alle Sicherungen liefern."""
+def ws_backup_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Backup-Einstellungen (ohne Passwort) liefern."""
     if (data := _get_data(hass, connection, msg)) is None:
         return
-    connection.send_result(msg["id"], {"backups": data.backups})
+    connection.send_result(msg["id"], {"backup": public_backup(data.backup)})
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "ha_strom/backup/create",
-        vol.Optional("name", default=""): str,
-        vol.Optional("settings"): dict,
-    }
+    {vol.Required("type"): "ha_strom/backup/save", vol.Required("config"): dict}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
-async def ws_backup_create(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Sicherung anlegen."""
+async def ws_backup_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Backup-Einstellungen speichern und Zeitplan neu setzen."""
     if (data := _get_data(hass, connection, msg)) is None:
         return
     try:
-        entry = await data.async_create_backup(msg["name"], msg.get("settings"))
-    except vol.Invalid as err:
-        connection.send_error(msg["id"], "invalid_format", str(err))
+        public = await data.async_save_backup_config(msg["config"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
         return
-    connection.send_result(msg["id"], {"backup": entry})
+    _manager(hass).async_reschedule()
+    connection.send_result(msg["id"], {"backup": public, "message": "Backup-Einstellungen gespeichert"})
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "ha_strom/backup/delete", vol.Required("backup_id"): str}
+    {vol.Required("type"): "ha_strom/backup/test", vol.Optional("config"): dict}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
-async def ws_backup_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Sicherung löschen."""
+async def ws_backup_test(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Verbindung zum FTP-Server prüfen."""
     if (data := _get_data(hass, connection, msg)) is None:
         return
-    await data.async_delete_backup(msg["backup_id"])
-    connection.send_result(msg["id"], {"ok": True})
+    try:
+        cfg = clean_backup_config({**msg.get("config", {}), "enabled": False}, data.backup)
+        if not cfg["host"] or not cfg["user"]:
+            raise ValueError("Bitte Server und Benutzer eintragen")
+        message = await hass.async_add_executor_job(test_connection, cfg)
+    except (ValueError, BackupError) as err:
+        connection.send_error(msg["id"], "backup_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"backup": public_backup(data.backup), "message": message})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "ha_strom/backup/run"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_backup_run(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Backup jetzt erstellen und hochladen."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+    try:
+        message = await _manager(hass).async_run()
+    except BackupError as err:
+        connection.send_error(msg["id"], "backup_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"backup": public_backup(data.backup), "message": message})

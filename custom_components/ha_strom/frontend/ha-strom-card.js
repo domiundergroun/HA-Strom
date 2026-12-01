@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.1.0";
+const HA_STROM_VERSION = "1.2.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -25,6 +25,9 @@ const P = {
   shield: "m10 17-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9m-6-8L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5z",
   backup: "M12 3a9 9 0 0 0-9 9H0l4 4 4-4H5a7 7 0 0 1 7-7 7 7 0 0 1 7 7 7 7 0 0 1-7 7c-1.5 0-2.91-.5-4.06-1.3L6.5 19.14A9.1 9.1 0 0 0 12 21a9 9 0 0 0 9-9 9 9 0 0 0-9-9m2 9a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2",
   alert: "M13 14h-2V9h2m0 9h-2v-2h2M1 21h22L12 2z",
+  zip: "M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2m0 12h-4v-2h-2v2H4V8h10v2h2V8h4zm-4-6v-2h2v2zm-2 0h2v2h-2zm4 4h-2v-2h2z",
+  nas: "M4 5c-1.11 0-2 .89-2 2v10c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V7c0-1.11-.89-2-2-2zm.5 2a1 1 0 0 1 1 1 1 1 0 0 1-1 1 1 1 0 0 1-1-1 1 1 0 0 1 1-1M7 7h13v10H7zm1 1v8h3V8zm4 0v8h3V8zm4 0v8h3V8zM9 9h1v1H9zm4 0h1v1h-1zm4 0h1v1h-1z",
+  lan: "M4 1c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2H1v2h12V9h-3c1.11 0 2-.89 2-2V3c0-1.11-.89-2-2-2zm0 2h6v4H4zM3 13v7h7v-2H5v-5zm11 0c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2h-3v2h12v-2h-3c1.11 0 2-.89 2-2v-4c0-1.11-.89-2-2-2zm0 2h6v4h-6z",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -478,6 +481,16 @@ tr.bad td { background: rgba(239,68,68,.08); }
 .bk .bt { flex:1; min-width:0; }
 .bk .bt b { font-size:.86rem; display:flex; gap:6px; align-items:center; }
 .bk .bt span { font-size:.74rem; color: var(--secondary-text-color); }
+h4.sub { margin:4px 0 6px; font-size:.88rem; display:flex; align-items:center; gap:6px; }
+h4.sub.divided { margin-top:20px; padding-top:16px; border-top:1px solid var(--divider-color, rgba(127,127,127,.25)); }
+.bkgrid { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+.bkgrid .s1 { grid-column: span 1; } .bkgrid .s2 { grid-column: span 2; } .bkgrid .s3 { grid-column: span 3; } .bkgrid .s4 { grid-column: 1 / -1; }
+@media (max-width: 520px) { .bkgrid { grid-template-columns: 1fr 1fr; } .bkgrid .s3, .bkgrid .s2 { grid-column: 1 / -1; } }
+.bk-status { display:flex; flex-direction:column; gap:4px; margin-top:12px; font-size:.8rem; color: var(--secondary-text-color); }
+.bk-status span { display:flex; align-items:center; gap:6px; }
+.bk-ok { color: #16a34a; } .bk-err { color: var(--error-color, #ef4444); }
+.restore { margin-top:10px; padding:12px; border-radius:12px; border:1.5px solid var(--error-color, #ef4444); background: rgba(239,68,68,.06); }
+.restore p { font-size:.8rem; margin:4px 0 0; color: var(--secondary-text-color); }
 .df { display:flex; gap:10px; justify-content:flex-end; padding:14px 18px; border-top:1px solid var(--divider-color, rgba(127,127,127,.25)); align-items:center; }
 .df .msg { flex:1; font-size:.8rem; color: var(--error-color, #ef4444); }
 .ver { font-size:.72rem; color: var(--secondary-text-color); }
@@ -896,6 +909,10 @@ class HaStromCard extends HTMLElement {
       }
       this._load();
     };
+    dlg.onRestored = (settings) => {
+      this._settings = settings;
+      this._load();
+    };
     dlg.onClose = (dbChanged) => {
       this._dialog = null;
       if (dbChanged) setTimeout(() => this._load(), 800);
@@ -930,7 +947,7 @@ class HaStromSettingsDialog extends HTMLElement {
     this._open = new Set();
     this._mv = { entity: "", date: toDateInput(new Date()), rows: null, loading: false, note: null };
     this._scan = { days: 30, results: null, loading: false, note: null };
-    this._bk = { list: null, loading: false, name: "", note: null };
+    this._bk = { cfg: null, draft: null, busy: null, note: null, restoreFile: null };
     this._confirm = null;
     this._dbChanged = false;
     this._prefs = undefined;
@@ -958,13 +975,14 @@ class HaStromSettingsDialog extends HTMLElement {
       if (!sec) return;
       if (e.target.open) {
         this._open.add(sec);
-        if (sec === "backup" && this._bk.list === null) this._loadBackups();
       } else this._open.delete(sec);
     }, true);
     this._keyHandler = (e) => { if (e.key === "Escape") this._close(); };
     window.addEventListener("keydown", this._keyHandler);
     loadEnergyPrefs(this.hass).then((p) => { this._prefs = p; this._render(); });
-    if (this._open.has("backup")) this._loadBackups();
+    if (this.backend && this.hass?.user?.is_admin) {
+      this.hass.callWS({ type: "ha_strom/backup/get" }).then((r) => { this._bk.cfg = r.backup; this._render(); }).catch(() => {});
+    }
     this._render();
   }
   disconnectedCallback() { window.removeEventListener("keydown", this._keyHandler); }
@@ -1149,32 +1167,56 @@ class HaStromSettingsDialog extends HTMLElement {
       </div>
       ${this._note(scan.note)}${scanHtml}`;
 
-    // Backup
+    // Sicherung & automatisches Backup (wie beim Kochbuch)
     const bk = this._bk;
-    let bkList = "";
-    if (!this.backend) bkList = `<div class="note bad">Für Sicherungen auf dem Server muss die Integration „HA-Strom“ eingerichtet sein. Datei-Export funktioniert trotzdem.</div>`;
-    else if (bk.loading) bkList = `<div class="note"><span class="spin"></span> Lade Sicherungen …</div>`;
-    else if (bk.list) {
-      bkList = bk.list.length ? bk.list.map((b) => {
-        const st = b.settings || {};
-        return `<div class="bk"><div class="bt"><b>${esc(b.name)} ${b.auto ? `<span class="tag auto">Auto</span>` : ""}</b>
-          <span>${new Date(b.created).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} · ${(st.main_sensors || []).length} Zähler · ${(st.devices || []).length} Geräte · ${fmtNum(Number(st.price_ct) || 0, 2)} ct</span></div>
-          <button class="btn sec sm" data-act="bk-restore" data-id="${esc(b.id)}">Wiederherstellen</button>
-          ${this._confirmBtn(`bk-del:${b.id}`, svgIcon(P.del, 16))}</div>`;
-      }).join("") : `<div class="note">Noch keine Sicherungen vorhanden.</div>`;
-    }
-    const backup = `<p class="desc">Vor jeder Änderung wird automatisch eine Sicherung angelegt (die letzten 10 bleiben erhalten). Zusätzlich kannst du jederzeit eine eigene Sicherung erstellen oder alles als Datei herunterladen.</p>
+    const cfg = bk.cfg || { enabled: false, host: "", port: 21, user: "", path: "/", tls: false, verify: false, freq: "daily", time: "03:00", keep: 14, last: null, has_password: false };
+    const b = { ...cfg, ...(bk.draft || {}) };
+    const last = cfg.last;
+    const when = (ts) => new Date(ts).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+    let status = last
+      ? (last.ok ? `<span class="bk-ok">${svgIcon(P.check, 16)}Letztes Backup am ${when(last.ts)} Uhr: ${esc(last.msg)}</span>`
+                 : `<span class="bk-err">${svgIcon(P.alert, 16)}Letztes Backup am ${when(last.ts)} Uhr fehlgeschlagen: ${esc(last.msg)}</span>`)
+      : `<span>Noch kein automatisches Backup durchgeführt.</span>`;
+    if (cfg.enabled && cfg.host) status += `<span>Nächstes Backup: ${cfg.freq === "weekly" ? "montags" : "täglich"} um ${esc(cfg.time)} Uhr</span>`;
+    const o = (v, cur, label) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${label}</option>`;
+    const autoSum = cfg.enabled && cfg.host ? `Aktiv, ${cfg.freq === "weekly" ? "montags" : "täglich"} um ${esc(cfg.time)} Uhr${last && !last.ok ? " – letztes Backup fehlgeschlagen" : ""}` : "Aus";
+    const busy = bk.busy;
+    const restoreBox = bk.restoreFile ? `<div class="restore">
+        <b>Sicherung einspielen</b>
+        <p>„${esc(bk.restoreFile.name)}“ (${fmtNum(bk.restoreFile.size / 1024, 1)} KB). Alle aktuellen Einstellungen – Zähler, Geräte, Strompreis – werden durch die Sicherung ersetzt.</p>
+        <div class="btnrow"><button class="btn sec sm" data-act="restore-cancel" ${busy ? "disabled" : ""}>Abbrechen</button>
+          <button class="btn danger confirm sm" data-act="restore-go" ${busy ? "disabled" : ""}>${busy === "restore" ? `<span class="spin"></span> Wird eingespielt …` : "Einspielen"}</button></div></div>` : "";
+    const backup = !this.backend ? `<div class="note bad">Für Sicherungen muss die Integration „HA-Strom“ unter Geräte &amp; Dienste eingerichtet sein.</div>` : !this.hass?.user?.is_admin ? `<p class="desc" style="margin:0">Sicherungen und das automatische Backup können nur Administratoren verwalten.</p>` : `
+      <h4 class="sub">Sicherung von Hand</h4>
+      <p class="desc">Eine komplette Sicherung als ZIP-Datei: Stromzähler, Geräte, Strompreis und alle Einstellungen. Damit stellst du HA-Strom z. B. nach einer Neuinstallation wieder her.</p>
       <div class="btnrow" style="margin-top:0">
-        <input data-bkf="name" placeholder="Name der Sicherung (optional)" value="${esc(bk.name)}" style="flex:1;min-width:160px">
-        <button class="btn prim sm" data-act="bk-create" ${this.backend ? "" : "disabled"}>${svgIcon(P.save, 16)} Jetzt sichern</button>
+        <button class="btn sec sm" data-act="backup-download" ${busy ? "disabled" : ""}>${svgIcon(P.zip, 16)}${busy === "download" ? "Wird erstellt …" : "Sicherung herunterladen"}</button>
+        <button class="btn sec sm" data-act="backup-pick" ${busy ? "disabled" : ""}>${svgIcon(P.backup, 16)}Sicherung einspielen</button>
+        <input type="file" accept=".zip,.json,application/zip,application/json" data-bkfile="1" style="display:none">
       </div>
-      <div class="btnrow">
-        <button class="btn sec sm" data-act="bk-download">${svgIcon(P.download, 16)} Als Datei herunterladen</button>
-        <button class="btn sec sm" data-act="bk-upload">${svgIcon(P.upload, 16)} Aus Datei importieren</button>
-        <input type="file" accept=".json,application/json" data-bkfile="1" style="display:none">
+      ${restoreBox}
+      <h4 class="sub divided">${svgIcon(P.nas, 18)}Automatisches Backup aufs Netzwerklaufwerk</h4>
+      <p class="desc">Legt regelmäßig eine Sicherung per FTP auf deinem NAS ab (z. B. Synology, QNAP, Fritz!NAS). Ältere Sicherungen werden automatisch gelöscht.</p>
+      <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bk="enabled" ${b.enabled ? "checked" : ""}> Automatisches Backup aktiv</label>
+      <div class="bkgrid">
+        <label class="f s3">Server (Name oder IP)<input data-bk="host" value="${esc(b.host)}" placeholder="z. B. 192.168.178.20" autocomplete="off"></label>
+        <label class="f s1">Port<input data-bk="port" type="number" min="1" max="65535" value="${esc(b.port)}"></label>
+        <label class="f s2">Benutzer<input data-bk="user" value="${esc(b.user)}" autocomplete="off"></label>
+        <label class="f s2">Passwort<input data-bk="password" type="password" value="${esc(b.password || "")}" placeholder="${cfg.has_password ? "gespeichert – leer lassen, um es zu behalten" : ""}" autocomplete="new-password"></label>
+        <label class="f s2">Zielordner auf dem Server<input data-bk="path" value="${esc(b.path)}" placeholder="/Backups/HA-Strom" autocomplete="off"></label>
+        <label class="f s2">Verbindung<select data-bk="tls">${o(0, b.tls ? 1 : 0, "FTP (unverschlüsselt)")}${o(1, b.tls ? 1 : 0, "FTPS (verschlüsselt)")}</select></label>
+        ${b.tls ? `<label class="check s4"><input type="checkbox" data-bk="verify" ${b.verify ? "checked" : ""}> Zertifikat prüfen (bei selbst signierten NAS-Zertifikaten aus lassen)</label>` : ""}
+        <label class="f s2">Häufigkeit<select data-bk="freq">${o("daily", b.freq, "Täglich")}${o("weekly", b.freq, "Wöchentlich (montags)")}</select></label>
+        <label class="f s1">Uhrzeit<input data-bk="time" type="time" value="${esc(b.time)}"></label>
+        <label class="f s1">Sicherungen aufbewahren<input data-bk="keep" type="number" min="1" max="365" value="${esc(b.keep)}"></label>
       </div>
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn sec sm" data-act="bk-test" ${busy ? "disabled" : ""}>${svgIcon(P.lan, 16)}${busy === "test" ? "Teste …" : "Verbindung testen"}</button>
+        <button class="btn sec sm" data-act="bk-run" ${busy ? "disabled" : ""}>${svgIcon(P.upload, 16)}${busy === "run" ? "Sichert …" : "Jetzt sichern"}</button>
+      </div>
+      <div class="bk-status">${status}</div>
       ${this._note(bk.note)}
-      <div style="margin-top:6px">${bkList}</div>`;
+      <p class="desc" style="margin-top:10px">Änderungen hier werden mit „Speichern“ übernommen. Das Passwort bleibt in Home Assistant und landet nie in einer Sicherung. Reines FTP überträgt es unverschlüsselt im Heimnetz – nutze FTPS, wenn dein NAS es kann.</p>`;
 
     const mainCount = mainDefsFor(this.hass, s, this._prefs).length;
     this.shadowRoot.innerHTML = `<style>${DIALOG_CSS}</style>
@@ -1188,7 +1230,7 @@ class HaStromSettingsDialog extends HTMLElement {
           ${this._section("devices", P.flash, "linear-gradient(135deg,#06b6d4,#0284c7)", "Geräte", `${s.devices.filter((d) => d.entity_id).length} Geräte`, devices)}
           ${this._section("filter", P.shield, "linear-gradient(135deg,#22c55e,#15803d)", "Schutz vor Fehlwerten", s.filter_enabled ? `aktiv · max. ${fmtNum(Number(s.max_device_kw) || 0, 1)} kW je Gerät` : "ausgeschaltet", filter)}
           ${this._section("values", P.table, "linear-gradient(135deg,#f97316,#ea580c)", "Messwerte bearbeiten", scan.results?.length ? `${scan.results.filter((r) => !r.fixed).length} Ausreißer offen` : "Werte ansehen, ändern, löschen", values)}
-          ${this._section("backup", P.backup, "linear-gradient(135deg,#ec4899,#be185d)", "Backup", bk.list ? `${bk.list.length} Sicherungen` : "Sichern, wiederherstellen, exportieren", backup)}
+          ${this._section("backup", P.backup, "linear-gradient(135deg,#ec4899,#be185d)", "Sicherung & automatisches Backup", `Automatisches Backup: ${autoSum}`, backup)}
           <datalist id="icons">${ICON_SUGGESTIONS.map((i) => `<option value="${i}">`).join("")}</datalist>
         </div>
         <div class="df"><span class="msg">${esc(this._msg)}</span><span class="ver">v${HA_STROM_VERSION}</span>
@@ -1212,8 +1254,13 @@ class HaStromSettingsDialog extends HTMLElement {
     const t = e.target;
     if (t.dataset?.mvf) { this._mv[t.dataset.mvf] = t.value; this._mv.rows = null; if (isChange) this._render(); return; }
     if (t.dataset?.scanf) { this._scan.days = Number(t.value); return; }
-    if (t.dataset?.bkf) { this._bk.name = t.value; return; }
-    if (t.dataset?.bkfile && isChange) return this._importFile(t.files?.[0]);
+    if (t.dataset?.bk) { this._readBackup(); if (isChange && t.dataset.bk === "tls") this._render(); return; }
+    if (t.dataset?.bkfile && isChange) {
+      const f = t.files?.[0];
+      t.value = "";
+      if (f) { this._bk.restoreFile = f; this._bk.note = null; this._render(); }
+      return;
+    }
     const path = t.dataset?.path;
     if (!path) return;
     let v = t.value;
@@ -1270,16 +1317,12 @@ class HaStromSettingsDialog extends HTMLElement {
     if (a === "mv-load") return this._loadValues();
     if (a === "mv-save") return this._saveValue(Number(el.dataset.i));
     if (a === "scan") return this._runScan();
-    if (a === "bk-create") return this._createBackup();
-    if (a === "bk-restore") {
-      const b = this._bk.list?.find((x) => x.id === el.dataset.id);
-      if (b) {
-        this.settings = normalizeSettings(b.settings);
-        this._bk.note = { type: "ok", text: `„${b.name}“ geladen – mit „Speichern“ übernehmen.` };
-      }
-    }
-    if (a === "bk-download") return this._downloadFile();
-    if (a === "bk-upload") return this.shadowRoot.querySelector("[data-bkfile]")?.click();
+    if (a === "backup-download") return this._downloadBackup();
+    if (a === "backup-pick") return this.shadowRoot.querySelector("[data-bkfile]")?.click();
+    if (a === "restore-cancel") this._bk.restoreFile = null;
+    if (a === "restore-go") return this._restoreBackup();
+    if (a === "bk-test") return this._backupAction("test");
+    if (a === "bk-run") return this._backupAction("run");
     if (a === "save") return this._save(el);
     this._render();
   }
@@ -1289,13 +1332,6 @@ class HaStromSettingsDialog extends HTMLElement {
     if (kind === "mv-del") return this._saveValue(Number(arg), 0);
     if (kind === "scan-fix") return this._fixScan([Number(arg)]);
     if (kind === "scan-fixall") return this._fixScan(this._scan.results.map((_, i) => i));
-    if (kind === "bk-del") {
-      try {
-        await this.hass.callWS({ type: "ha_strom/backup/delete", backup_id: arg });
-        this._bk.list = this._bk.list.filter((b) => b.id !== arg);
-      } catch (err) { this._bk.note = { type: "bad", text: errText(err) }; }
-      return this._render();
-    }
   }
 
   /* ---------- Messwerte ---------- */
@@ -1395,56 +1431,92 @@ class HaStromSettingsDialog extends HTMLElement {
     this._render();
   }
 
-  /* ---------- Backup ---------- */
-  async _loadBackups() {
-    if (!this.backend) return this._render();
-    this._bk.loading = true; this._render();
+  /* ---------- Sicherung & automatisches Backup ---------- */
+  _readBackup() {
+    const r = this.shadowRoot;
+    if (!r.querySelector('[data-bk="host"]')) return;
+    const el = (k) => r.querySelector(`[data-bk="${k}"]`);
+    const v = (k) => el(k)?.value ?? "";
+    const prev = this._bk.draft || this._bk.cfg || {};
+    this._bk.draft = {
+      enabled: !!el("enabled")?.checked,
+      host: v("host").trim(), port: parseInt(v("port"), 10) || 21, user: v("user").trim(),
+      password: v("password"), path: v("path") || "/", tls: v("tls") === "1",
+      verify: el("verify") ? el("verify").checked : !!prev.verify,
+      freq: v("freq") || "daily", time: v("time") || "03:00", keep: parseInt(v("keep"), 10) || 14,
+    };
+  }
+
+  async _backupAction(kind) {
+    this._readBackup();
+    const cfg = { ...(this._bk.draft || this._bk.cfg || {}) };
+    if (!cfg.password) delete cfg.password;
+    delete cfg.last; delete cfg.has_password;
+    this._bk.busy = kind; this._bk.note = null; this._render();
     try {
-      const res = await this.hass.callWS({ type: "ha_strom/backup/list" });
-      this._bk.list = res.backups || [];
+      let res;
+      if (kind === "test") res = await this.hass.callWS({ type: "ha_strom/backup/test", config: cfg });
+      else {
+        const saved = await this.hass.callWS({ type: "ha_strom/backup/save", config: cfg });
+        this._bk.cfg = saved.backup; this._bk.draft = null;
+        res = await this.hass.callWS({ type: "ha_strom/backup/run" });
+      }
+      if (res.backup) this._bk.cfg = res.backup;
+      if (kind !== "test") this._bk.draft = null;
+      this._bk.note = { type: "ok", text: res.message || "Fertig" };
     } catch (err) {
-      this._bk.list = [];
+      if (kind === "run") { try { const r = await this.hass.callWS({ type: "ha_strom/backup/get" }); this._bk.cfg = r.backup; } catch (e) { /* egal */ } }
       this._bk.note = { type: "bad", text: errText(err) };
     }
-    this._bk.loading = false;
+    this._bk.busy = null;
     this._render();
   }
 
-  async _createBackup() {
+  async _downloadBackup() {
+    this._readBackup();
+    this._bk.busy = "download"; this._bk.note = null; this._render();
     try {
-      const res = await this.hass.callWS({ type: "ha_strom/backup/create", name: this._bk.name || "", settings: this._cleanSettings() });
-      this._bk.list = [res.backup, ...(this._bk.list || [])];
-      this._bk.name = "";
-      this._bk.note = { type: "ok", text: "Sicherung erstellt." };
+      const res = await this.hass.fetchWithAuth("/api/ha_strom/backup");
+      if (!res.ok) {
+        let msg = `Fehler ${res.status}`;
+        try { msg = (await res.json()).message || msg; } catch (e) { /* egal */ }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      let name = "ha-strom-backup.zip";
+      const m = (res.headers.get("Content-Disposition") || "").match(/filename\*=UTF-8''([^;]+)/);
+      if (m) name = decodeURIComponent(m[1]);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this._bk.note = { type: "ok", text: `Sicherung gespeichert: ${name}` };
     } catch (err) {
-      this._bk.note = { type: "bad", text: errText(err) };
+      this._bk.note = { type: "bad", text: `Sicherung fehlgeschlagen: ${err.message || err}` };
     }
+    this._bk.busy = null;
     this._render();
   }
 
-  _downloadFile() {
-    const data = { app: "ha-strom", version: HA_STROM_VERSION, exported: new Date().toISOString(), settings: this._cleanSettings() };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `ha-strom-backup-${toDateInput(new Date())}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    this._bk.note = { type: "ok", text: "Datei wurde heruntergeladen." };
-    this._render();
-  }
-
-  async _importFile(file) {
+  async _restoreBackup() {
+    const file = this._bk.restoreFile;
     if (!file) return;
+    this._readBackup();
+    this._bk.busy = "restore"; this._render();
     try {
-      const data = JSON.parse(await file.text());
-      const settings = data.settings || data;
-      if (!settings || (!Array.isArray(settings.devices) && !Array.isArray(settings.main_sensors))) throw new Error("Keine HA-Strom-Sicherung");
-      this.settings = normalizeSettings(settings);
-      this._bk.note = { type: "ok", text: `„${file.name}“ geladen – mit „Speichern“ übernehmen.` };
+      const res = await this.hass.fetchWithAuth("/api/ha_strom/backup", { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+      let data = {};
+      try { data = await res.json(); } catch (e) { /* egal */ }
+      if (!res.ok) throw new Error(data.message || `Fehler ${res.status}`);
+      this.settings = normalizeSettings(data.settings);
+      if (this.onRestored) this.onRestored(data.settings);
+      this._bk.note = { type: "ok", text: `Sicherung eingespielt: ${data.main_sensors} Zähler, ${data.devices} ${data.devices === 1 ? "Gerät" : "Geräte"}` };
     } catch (err) {
-      this._bk.note = { type: "bad", text: `Import fehlgeschlagen: ${err.message || err}` };
+      this._bk.note = { type: "bad", text: `Einspielen fehlgeschlagen: ${err.message || err}` };
     }
+    this._bk.busy = null;
+    this._bk.restoreFile = null;
     this._render();
   }
 
@@ -1471,6 +1543,13 @@ class HaStromSettingsDialog extends HTMLElement {
   async _save(el) {
     try {
       el.disabled = true;
+      this._readBackup();
+      if (this._bk.draft && this.backend && this.hass?.user?.is_admin) {
+        const cfg = { ...this._bk.draft };
+        if (!cfg.password) delete cfg.password;
+        const res = await this.hass.callWS({ type: "ha_strom/backup/save", config: cfg });
+        this._bk.cfg = res.backup; this._bk.draft = null;
+      }
       await this.onSave(this._cleanSettings());
       this._dbChanged = false;
       return this._close();
