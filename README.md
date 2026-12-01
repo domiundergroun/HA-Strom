@@ -40,6 +40,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.4.2** – Mini-Karte passt sich der Breite an: auf dem Handy (halbe Breite) zweizeilig, mittlere Breite ohne Symbol, breit wie bisher
 - **1.4.1** – Mini-Karte: ohne Überschrift und Pfeil, Live-Gesamtverbrauch der Wohnung groß rechts
 - **1.4.0** – Live-Verbrauch (W) pro Gerät, für „Sonstige“ und die Wohnung; Leistungssensoren werden automatisch erkannt (gleiches Gerät oder ähnlicher Name), Auswahl „Live-Leistung“ pro Gerät in den Einstellungen; Live-Werte aktualisieren sich ohne Neuladen
 - **1.3.1** – Ruhigeres Design: Karten und Einstellungen nutzen die Farben des Home-Assistant-Designs, nur noch dezenter Bernstein-Akzent; gedämpfte Standardfarben für neue Geräte

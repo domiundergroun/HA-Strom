@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.4.1";
+const HA_STROM_VERSION = "1.4.2";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -1684,31 +1684,52 @@ function errText(err) {
 /*  Mini-Karte: nur Tagesverbrauch, Klick öffnet die große Karte        */
 /* ------------------------------------------------------------------ */
 const MINI_CSS = `
-:host { display:block; }
+:host { display:block; container-type: inline-size; }
 ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); cursor:pointer; height:100%; box-sizing:border-box; }
-.mini { position:relative; display:flex; align-items:center; gap:12px; padding:12px 14px; color: var(--primary-text-color); height:100%; box-sizing:border-box;
-  transition: filter .2s; }
+.mini { position:relative; height:100%; box-sizing:border-box; color: var(--primary-text-color);
+  display:grid; align-items:center; column-gap:12px; row-gap:2px; padding:12px 14px;
+  grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "badge val live" "badge cost live"; }
 .mini:hover { background: rgba(127,127,127,.06); }
 .mini:active { background: rgba(127,127,127,.12); }
-.badge { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex:none;
-  color:#f59e0b; background: rgba(245,158,11,.14); }
-.txt { flex:1; min-width:0; }
-.lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color: var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.val { display:flex; align-items:baseline; gap:5px; margin-top:1px; }
+.badge { grid-area: badge; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; color:#f59e0b; background: rgba(245,158,11,.14); }
+.val { grid-area: val; display:flex; align-items:baseline; gap:4px; min-width:0; white-space:nowrap; align-self:end; }
 .val b { font-size:1.6rem; font-weight:750; letter-spacing:-.02em; line-height:1.1; font-variant-numeric: tabular-nums; }
-.val span { font-size:.85rem; opacity:.75; font-weight:600; }
-.right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
-.cost { display:inline-block; margin-top:3px; padding:2px 9px; border-radius:999px; font-weight:700; font-size:.85rem; background: rgba(245,158,11,.16); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); white-space:nowrap; }
-.livebox { display:flex; align-items:center; gap:7px; padding:8px 12px; border-radius:14px; background: rgba(127,127,127,.12); white-space:nowrap; flex:none; }
+.val span { font-size:.85rem; color: var(--secondary-text-color); font-weight:600; }
+.val .setup { font-size:.85rem; white-space:normal; }
+.costw { grid-area: cost; align-self:start; min-width:0; }
+.cost { display:inline-block; padding:2px 9px; border-radius:999px; font-weight:700; font-size:.85rem; background: rgba(245,158,11,.16); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); white-space:nowrap; }
+.livebox { grid-area: live; display:flex; align-items:center; gap:7px; padding:8px 12px; border-radius:14px; background: rgba(127,127,127,.12); white-space:nowrap; }
 .livebox b { font-size:1.25rem; font-weight:700; font-variant-numeric: tabular-nums; }
-.livebox i { width:8px; height:8px; border-radius:50%; background:#4ade80; animation: pulse 2s infinite; }
+.livebox i { width:8px; height:8px; border-radius:50%; background:#4ade80; flex:none; animation: pulse 2s infinite; }
 .livebox.none i { background: var(--secondary-text-color); animation:none; opacity:.5; }
 .livebox.none b { color: var(--secondary-text-color); }
 @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)} 70%{box-shadow:0 0 0 7px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
-.live { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; }
-.live i { width:6px; height:6px; border-radius:50%; background:#4ade80; }
-.warn { position:absolute; top:6px; right:8px; width:8px; height:8px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px rgba(0,0,0,.25); }
-.hint { opacity:.55; flex:none; margin-left:-4px; }
+.warn { position:absolute; top:7px; right:7px; width:8px; height:8px; border-radius:50%; background:#f59e0b; }
+
+/* mittlere Breite: ohne Symbol */
+@container (max-width: 270px) {
+  .mini { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "val live" "cost live"; column-gap:8px; padding:10px 12px; }
+  .badge { display:none; }
+  .val b { font-size:1.4rem; }
+  .livebox { padding:6px 9px; gap:6px; }
+  .livebox b { font-size:1.05rem; }
+}
+/* schmal (Handy, halbe Breite): zwei Zeilen */
+@container (max-width: 210px) {
+  .mini { grid-template-columns: auto minmax(0,1fr); grid-template-areas: "val val" "cost live"; row-gap:6px; padding:10px 12px; }
+  .val b { font-size:1.35rem; }
+  .cost { font-size:.8rem; padding:2px 8px; }
+  .livebox { justify-self:end; background:none; padding:0; gap:5px; }
+  .livebox b { font-size:.95rem; }
+  .livebox i { width:7px; height:7px; }
+}
+@container (max-width: 150px) {
+  .mini { padding:9px 10px; column-gap:6px; }
+  .val b { font-size:1.2rem; }
+  .val span { font-size:.75rem; }
+  .cost { font-size:.74rem; padding:1px 6px; }
+  .livebox b { font-size:.85rem; }
+}
 `;
 
 class HaStromMiniCard extends HTMLElement {
@@ -1787,9 +1808,8 @@ class HaStromMiniCard extends HTMLElement {
     const configured = hasMain || (s.devices || []).some((x) => x.entity_id);
     this._box.innerHTML = `
       <div class="badge">${svgIcon(P.bolt, 22)}</div>
-      <div class="txt">
-        <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span style="opacity:.85">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div>
-        ${configured ? `<span class="cost">${cost === null ? "–" : fmtEur(cost)}</span>` : ""}</div>
+      <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span class="setup">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div>
+      ${configured ? `<div class="costw"><span class="cost">${cost === null ? "–" : fmtEur(cost)}</span></div>` : ""}
       ${configured ? `<div class="livebox ${live === null ? "none" : ""}" title="${live === null ? "Kein Leistungssensor gefunden – in den Einstellungen unter Gesamtverbrauch auswählen" : "Aktueller Stromverbrauch der Wohnung"}">
         <i></i><b data-live="main">${live === null ? "– W" : fmtW(live)}</b></div>` : ""}
       ${d?.anomalies?.length ? `<span class="warn" title="${d.anomalies.length} unplausible Messwerte ignoriert"></span>` : ""}`;
