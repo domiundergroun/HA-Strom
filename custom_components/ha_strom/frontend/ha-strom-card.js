@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.3.1";
+const HA_STROM_VERSION = "1.4.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -85,6 +85,65 @@ function livePowerW(hass, entityId) {
   const v = parseFloat(st.state);
   if (Number.isNaN(v)) return null;
   return v * POWER_UNITS[unit] * 1000;
+}
+/* Passenden Leistungssensor (W) zu einem Energiesensor finden */
+const _powerCache = new Map();
+function findPowerSensor(hass, energyId) {
+  if (!energyId || !hass?.states?.[energyId]) return null;
+  if (sensorKind(hass, energyId) === "power") return energyId;
+  if (_powerCache.has(energyId)) {
+    const c = _powerCache.get(energyId);
+    if (c === null || hass.states[c]) return c;
+  }
+  const isPower = (id) => id.startsWith("sensor.") && (hass.states[id]?.attributes?.unit_of_measurement in POWER_UNITS);
+  const score = (id) => {
+    const n = `${id} ${hass.states[id]?.attributes?.friendly_name || ""}`.toLowerCase();
+    let sc = 0;
+    if (hass.states[id]?.attributes?.device_class === "power") sc += 2;
+    if (/power|leistung|watt/.test(n)) sc += 2;
+    if (/apparent|reactive|schein|blind|factor|max|min|avg|mittel|peak/.test(n)) sc -= 5;
+    return sc;
+  };
+  let found = null;
+  // 1. gleiches Gerät in Home Assistant (z. B. Tasmota/Shelly: ENERGY Total ↔ ENERGY Power)
+  const devId = hass.entities?.[energyId]?.device_id;
+  if (devId) {
+    const cands = Object.values(hass.entities).filter((e) => e.device_id === devId && isPower(e.entity_id)).map((e) => e.entity_id);
+    cands.sort((a, b) => score(b) - score(a));
+    if (cands.length) found = cands[0];
+  }
+  // 2. ähnlicher Name
+  if (!found) {
+    const base = energyId.replace(/^sensor\./, "");
+    const variants = new Set();
+    for (const [re, reps] of [
+      [/energy_total$/, ["energy_power", "power"]], [/total_energy$/, ["power", "current_power"]],
+      [/_energy$/, ["_power", "_leistung"]], [/_energie$/, ["_leistung", "_power"]],
+      [/_total$/, ["_power"]], [/_verbrauch$/, ["_leistung"]], [/_today$/, ["_power"]],
+    ]) {
+      if (re.test(base)) for (const r of reps) variants.add("sensor." + base.replace(re, r));
+    }
+    for (const v of variants) if (isPower(v)) { found = v; break; }
+  }
+  _powerCache.set(energyId, found);
+  return found;
+}
+function devicePowerId(hass, d) {
+  return d.power_entity || findPowerSensor(hass, d.entity_id);
+}
+/* Live-Leistung der Wohnung in W (oder null) */
+function mainLiveW(hass, settings, mainDefs) {
+  if (settings.main_power_sensor) {
+    const v = livePowerW(hass, settings.main_power_sensor);
+    if (v !== null) return v;
+  }
+  if ((settings.total_source || "meter") === "devices") {
+    const lives = (settings.devices || []).filter((d) => d.entity_id).map((d) => livePowerW(hass, devicePowerId(hass, d))).filter((v) => v !== null);
+    return lives.length ? lives.reduce((a, b) => a + b, 0) : null;
+  }
+  if (!mainDefs.length) return null;
+  const lives = mainDefs.map((m) => livePowerW(hass, findPowerSensor(hass, m.entity_id)));
+  return lives.every((v) => v !== null) ? lives.reduce((a, b) => a + b, 0) : null;
 }
 function candidateSensors(hass) {
   const out = [];
@@ -383,6 +442,10 @@ header { display:flex; align-items:center; gap:12px; }
 .dkwh { font-weight:700; color: var(--primary-text-color); font-variant-numeric: tabular-nums; white-space:nowrap; }
 .dkwh small { font-weight:500; color: var(--secondary-text-color); font-size:.75rem; }
 .deur { font-size:.8rem; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+.lw { display:inline-flex; align-items:center; gap:3px; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:.75rem; font-weight:600;
+  font-variant-numeric: tabular-nums; color: var(--secondary-text-color); background: rgba(127,127,127,.12); white-space:nowrap; }
+.lw.on { color: var(--primary-text-color); background: rgba(245,158,11,.16); }
+.lw.on svg { color:#f59e0b; }
 .dev.rest .dicon { background: rgba(127,127,127,.18); color: var(--secondary-text-color); }
 .empty { text-align:center; padding:18px 12px; color: var(--secondary-text-color); font-size:.9rem; border:1.5px dashed var(--divider-color, #ccc); border-radius:14px; }
 .empty .btn { margin-top:10px; }
@@ -439,6 +502,7 @@ input:focus, select:focus { outline:2px solid var(--primary-color, #03a9f4); out
 .item.main { grid-template-columns: 80px 1fr 38px; align-items:center; }
 .item.dev { grid-template-columns: 44px 1fr 38px; align-items:center; }
 .item .row2 { grid-column: 1 / -1; display:grid; grid-template-columns: 1fr 1fr 52px; gap:8px; }
+.item .row2b { grid-column: 1 / -1; }
 .item .row3 { grid-column: 1 / -1; display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:.8rem; color: var(--secondary-text-color); }
 .item .row3 .suffix { width:150px; }
 .item .row3 .suffix input { padding:6px 46px 6px 9px; font-size:.85rem; }
@@ -530,11 +594,38 @@ class HaStromCard extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     if (first) this._init();
-    else if (this._data && Date.now() - (this._lastLive || 0) > 15000 && !this.shadowRoot.activeElement) {
-      this._lastLive = Date.now();
-      this._render();
-    }
+    else this._updateLive();
     if (this._dialog) this._dialog.hass = hass;
+  }
+
+  _restLive() {
+    const main = mainLiveW(this._hass, this._settings || {}, this._mainDefs());
+    if (main === null) return null;
+    const devs = (this._settings.devices || []).filter((d) => d.entity_id).map((d) => livePowerW(this._hass, devicePowerId(this._hass, d)));
+    if (devs.some((v) => v === null)) return null;
+    return Math.max(0, main - devs.reduce((a, b) => a + b, 0));
+  }
+
+  /* Nur die Live-Werte austauschen – bei jeder Zustandsänderung */
+  _updateLive() {
+    const root = this.shadowRoot;
+    if (!root || !this._settings) return;
+    const main = root.querySelector('[data-live="main"]');
+    if (main) {
+      const v = mainLiveW(this._hass, this._settings, this._mainDefs());
+      if (v !== null) main.textContent = fmtW(v);
+    }
+    for (const el of root.querySelectorAll("[data-live-dev]")) {
+      const v = livePowerW(this._hass, el.dataset.liveDev);
+      if (v === null) continue;
+      el.querySelector("span").textContent = fmtW(v);
+      el.classList.toggle("on", v >= 2);
+    }
+    const rest = root.querySelector('[data-live="rest"]');
+    if (rest) {
+      const v = this._restLive();
+      if (v !== null) { rest.querySelector("span").textContent = fmtW(v); rest.classList.toggle("on", v >= 2); }
+    }
   }
 
   connectedCallback() {
@@ -700,11 +791,7 @@ class HaStromCard extends HTMLElement {
     const total = hasMain ? (d?.main.total || 0) : (d?.devices.reduce((a, x) => a + x.total, 0) || 0);
     const fee = this._baseFee(range);
     const cost = total * price + fee;
-    const mainIds = this._mainDefs().map((m) => m.entity_id);
-    const lives = mainIds.map((id) => livePowerW(this._hass, id));
-    let live = lives.length && lives.every((v) => v !== null) ? lives.reduce((a, b) => a + b, 0) : null;
-    if (this._settings.main_power_sensor) live = livePowerW(this._hass, this._settings.main_power_sensor) ?? live;
-    if (this._settings.total_source === "devices") live = null;
+    const live = mainLiveW(this._hass, this._settings, this._mainDefs());
 
     // Kennzahlen
     const meta = [];
@@ -740,7 +827,7 @@ class HaStromCard extends HTMLElement {
           </div>
           <div class="pills">
             <span class="pill cost">${d ? fmtEur(cost) : "–"}</span>
-            ${live !== null ? `<span class="pill live"><span class="dot"></span>${fmtW(live)} jetzt</span>` : ""}
+            ${live !== null ? `<span class="pill live"><span class="dot"></span><span><span data-live="main">${fmtW(live)}</span> jetzt</span></span>` : ""}
           </div>
         </div>
         ${meta.length ? `<div class="meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
@@ -868,30 +955,34 @@ class HaStromCard extends HTMLElement {
     const sorted = [...devs].sort((a, b) => b.total - a.total);
     const row = (x) => {
       const share = total > 0 ? (x.total / total) * 100 : 0;
-      const w = livePowerW(this._hass, x.entity_id);
+      const pid = devicePowerId(this._hass, x);
+      const w = livePowerW(this._hass, pid);
       const color = x.color || "#7c5cff";
       return `<div class="dev">
         <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(x.icon || "mdi:power-plug")}"></ha-icon></div>
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
-          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} %</span>${w !== null ? `<span>· ${fmtW(w)} jetzt</span>` : ""}</div>
+          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % von heute</span></div>
           <div class="dbar"><i style="width:${(x.total / max) * 100}%;background:${esc(color)};opacity:.75"></i></div>
         </div>
-        <div class="dright"><div class="dkwh">${fmtKwh(x.total)} <small>kWh</small></div><div class="deur">${fmtEur(x.total * price)}</div></div>
+        <div class="dright"><div class="dkwh">${fmtKwh(x.total)} <small>kWh</small></div><div class="deur">${fmtEur(x.total * price)}</div>
+          ${w !== null ? `<div class="lw ${w >= 2 ? "on" : ""}" data-live-dev="${esc(pid)}">${svgIcon(P.bolt, 12)}<span>${fmtW(w)}</span></div>` : ""}</div>
       </div>`;
     };
     let rest = "";
     if (hasMain) {
       const r = Math.max(0, total - devSum);
+      const restLive = this._restLive();
       rest = `<div class="dev rest">
         <div class="dicon">${svgIcon(P.flash, 22)}</div>
         <div class="dmid"><div class="dname">Sonstige Verbraucher</div>
           <div class="dsub"><span>${fmtNum(total > 0 ? (r / total) * 100 : 0, 0)} % · nicht einzeln erfasst</span></div>
           <div class="dbar"><i style="width:${(r / max) * 100}%;background:rgba(127,127,127,.55)"></i></div></div>
-        <div class="dright"><div class="dkwh">${fmtKwh(r)} <small>kWh</small></div><div class="deur">${fmtEur(r * price)}</div></div>
+        <div class="dright"><div class="dkwh">${fmtKwh(r)} <small>kWh</small></div><div class="deur">${fmtEur(r * price)}</div>
+          ${restLive !== null ? `<div class="lw ${restLive >= 2 ? "on" : ""}" data-live="rest">${svgIcon(P.bolt, 12)}<span>${fmtW(restLive)}</span></div>` : ""}</div>
       </div>`;
     }
-    return `<div class="sect"><h3>Geräte</h3>${hasMain ? `<span class="hint">${fmtNum(covered, 0)} % einzeln erfasst</span>` : ""}</div>
+    return `<div class="sect"><h3>Geräte</h3><span class="hint">${hasMain ? `${fmtNum(covered, 0)} % einzeln erfasst · ` : ""}kWh heute · Leistung jetzt</span></div>
       <div class="devs">${sorted.map(row).join("")}${rest}</div>`;
   }
 
@@ -938,7 +1029,7 @@ function normalizeSettings(s) {
   o.main_sensors = (o.main_sensors || []).map((m) => ({ entity_id: m.entity_id || "", label: m.label || "" }));
   o.devices = (o.devices || []).map((d, i) => ({
     name: d.name || "", entity_id: d.entity_id || "", icon: d.icon || "mdi:power-plug",
-    color: d.color || PALETTE[i % PALETTE.length], invert: !!d.invert, max_kw: Number(d.max_kw) || 0,
+    color: d.color || PALETTE[i % PALETTE.length], invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
   }));
   return o;
 }
@@ -997,6 +1088,17 @@ class HaStromSettingsDialog extends HTMLElement {
   }
 
   /* ---------- Bausteine ---------- */
+  _powerSelect(value, path, autoId, autoText) {
+    const list = candidateSensors(this.hass).filter((x) => x.kind === "power");
+    const known = list.some((x) => x.id === value);
+    const autoLabel = autoText || (autoId ? `Automatisch: ${friendly(this.hass, autoId)}` : "Automatisch – nichts gefunden");
+    return `<select class="sel" data-path="${path}">
+      <option value="" ${!value ? "selected" : ""}>${esc(autoLabel)}</option>
+      ${value && !known ? `<option value="${esc(value)}" selected>${esc(friendly(this.hass, value))}</option>` : ""}
+      ${list.map((x) => `<option value="${esc(x.id)}" ${x.id === value ? "selected" : ""}>${esc(x.name)} · ${esc(x.unit)}</option>`).join("")}
+    </select>`;
+  }
+
   _sensorSelect(value, path, onlyPower = false) {
     const list = candidateSensors(this.hass).filter((x) => !onlyPower || x.kind === "power");
     const energy = list.filter((x) => x.kind === "energy");
@@ -1080,8 +1182,15 @@ class HaStromSettingsDialog extends HTMLElement {
     } else {
       srcDetail = `<p class="desc">Der Gesamtverbrauch ist die Summe aller unten eingetragenen Geräte. Ideal, wenn du keinen Gesamtzähler hast. „Sonstige Verbraucher“ und die Phasen-Anzeige entfallen dann.</p>`;
     }
-    const powerSel = s.total_source !== "devices" ? `<label class="f" style="margin-top:12px">Aktuelle Leistung der Wohnung (optional, für die Live-Anzeige)
-        ${this._sensorSelect(s.main_power_sensor || "", "main_power_sensor", true)}</label>` : "";
+    const mdefs = mainDefsFor(this.hass, s, this._prefs);
+    const autoMain = (() => {
+      if (s.total_source === "devices") return "Automatisch: Summe der Geräte";
+      const ids = mdefs.map((m) => findPowerSensor(this.hass, m.entity_id));
+      if (!ids.length || ids.some((x) => !x)) return "Automatisch – nichts gefunden";
+      return `Automatisch: ${ids.length > 1 ? `Summe aus ${ids.length} Sensoren` : friendly(this.hass, ids[0])}`;
+    })();
+    const powerSel = `<label class="f" style="margin-top:12px">Live-Leistung der Wohnung (W)
+        ${this._powerSelect(s.main_power_sensor || "", "main_power_sensor", null, autoMain)}</label>`;
     const srcNames = { meter: "Gesamtzähler", devices: "Summe der Geräte", energy: "Energie-Dashboard" };
     const source = `<div class="opts">
         ${opt("meter", "Gesamtzähler (Verteilung)", "Eigener Stromzähler, z. B. 3-phasig in der Verteilung.")}
@@ -1100,6 +1209,7 @@ class HaStromSettingsDialog extends HTMLElement {
           <input data-path="devices.${i}.icon" list="icons" placeholder="mdi:television" value="${esc(d.icon)}">
           <input type="color" data-path="devices.${i}.color" value="${esc(d.color)}" title="Farbe">
         </div>
+        <label class="f row2b">Live-Leistung (W)${this._powerSelect(d.power_entity || "", `devices.${i}.power_entity`, d.entity_id ? findPowerSensor(this.hass, d.entity_id) : null)}</label>
         <div class="row3">
           <label class="check"><input type="checkbox" data-path="devices.${i}.invert" data-bool="1" ${d.invert ? "checked" : ""}> Werte umkehren (Stecker verdreht)</label>
           <label class="check">Max.<div class="suffix"><input type="number" step="0.1" min="0" data-path="devices.${i}.max_kw" data-num="1" value="${d.max_kw || ""}" placeholder="${esc(s.max_device_kw)}"><span>kW</span></div></label>
@@ -1275,7 +1385,7 @@ class HaStromSettingsDialog extends HTMLElement {
       const d = this.settings.devices[Number(path.split(".")[1])];
       if (!d.name && v) d.name = friendly(this.hass, v);
       this._render();
-    } else if (isChange && (/entity_id$/.test(path) || path === "total_source" || path === "filter_enabled")) {
+    } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || path === "total_source" || path === "filter_enabled")) {
       this._render();
     } else if (/^devices\.\d+\.(icon|color)$/.test(path)) {
       const i = Number(path.split(".")[1]);
@@ -1539,7 +1649,7 @@ class HaStromSettingsDialog extends HTMLElement {
       main_sensors: s.main_sensors.filter((m) => m.entity_id).map((m, i) => ({ entity_id: m.entity_id, label: m.label || `L${i + 1}` })),
       devices: s.devices.filter((d) => d.entity_id).map((d) => ({
         name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: d.icon || "mdi:power-plug",
-        color: d.color || "#7c5cff", invert: !!d.invert, max_kw: Number(d.max_kw) || 0,
+        color: d.color || "#7c5cff", invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
       })),
     };
   }
@@ -1612,7 +1722,12 @@ class HaStromMiniCard extends HTMLElement {
     this._hass = hass;
     if (this._popup) this._popup.hass = hass;
     if (first) this._init();
-    else if (Date.now() - (this._lastLive || 0) > 15000) { this._lastLive = Date.now(); this._render(); }
+    else {
+      const el = this.shadowRoot.querySelector('[data-live="main"]');
+      const v = this._settings ? mainLiveW(this._hass, this._settings, this._mainDefs()) : null;
+      if (el && v !== null) el.textContent = fmtW(v);
+      else if (!el && v !== null && this._data) this._render();
+    }
   }
 
   connectedCallback() {
@@ -1660,12 +1775,7 @@ class HaStromMiniCard extends HTMLElement {
     const hasMain = this._mainDefs().length > 0;
     const total = d ? (hasMain ? d.main.total : d.devices.reduce((a, x) => a + x.total, 0)) : null;
     const cost = total !== null ? total * (Number(s.price_ct) || 0) / 100 : null;
-    let live = null;
-    if (s.total_source !== "devices") {
-      const lives = this._mainDefs().map((m) => livePowerW(this._hass, m.entity_id));
-      if (lives.length && lives.every((v) => v !== null)) live = lives.reduce((a, b) => a + b, 0);
-      if (s.main_power_sensor) live = livePowerW(this._hass, s.main_power_sensor) ?? live;
-    }
+    const live = this._settings ? mainLiveW(this._hass, s, this._mainDefs()) : null;
     const configured = hasMain || (s.devices || []).some((x) => x.entity_id);
     const title = this._config?.title || "Strom heute";
     this._box.innerHTML = `
@@ -1673,7 +1783,7 @@ class HaStromMiniCard extends HTMLElement {
       <div class="txt"><div class="lbl">${esc(title)}</div>
         <div class="val">${!this._settings ? `<b>…</b>` : !configured ? `<span style="opacity:.85">Antippen zum Einrichten</span>` : `<b>${total === null ? "–" : fmtKwh(total)}</b><span>kWh</span>`}</div></div>
       ${configured ? `<div class="right"><span class="cost">${cost === null ? "–" : fmtEur(cost)}</span>
-        ${live !== null ? `<span class="live"><i></i>${fmtW(live)}</span>` : ""}</div>` : ""}
+        ${live !== null ? `<span class="live"><i></i><span><span data-live="main">${fmtW(live)}</span> jetzt</span></span>` : ""}</div>` : ""}
       <span class="hint">${svgIcon(P.chevronRight, 20)}</span>
       ${d?.anomalies?.length ? `<span class="warn" title="${d.anomalies.length} unplausible Messwerte ignoriert"></span>` : ""}`;
   }

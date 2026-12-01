@@ -50,6 +50,7 @@ DEVICE_SCHEMA = vol.Schema(
         vol.Optional("color", default="#7c5cff"): cv.string,
         vol.Optional("invert", default=False): cv.boolean,
         vol.Optional("max_kw", default=0.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
+        vol.Optional("power_entity", default=""): cv.string,
     },
     extra=vol.REMOVE_EXTRA,
 )

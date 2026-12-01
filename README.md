@@ -6,6 +6,7 @@
 
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck
 - **Stündliches / tägliches / monatliches Diagramm**, gestapelt nach Geräten, mit Tooltip
+- **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
 - **Mini-Karte „HA-Strom Mini“**: nur Stromverbrauch heute in kWh und € (plus Live-Leistung) – antippen öffnet die große Übersicht
 - **Zahnrad oben rechts**: Stromzähler (1–3 Phasen), Live-Leistung, Geräte (Name, Sensor, Icon, Farbe), Strompreis in ct/kWh, optionale Grundgebühr
 - Gesamtverbrauch wahlweise aus **Gesamtzähler**, **Summe der Geräte** oder dem **Energie-Dashboard** von Home Assistant
@@ -39,6 +40,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.4.0** – Live-Verbrauch (W) pro Gerät, für „Sonstige“ und die Wohnung; Leistungssensoren werden automatisch erkannt (gleiches Gerät oder ähnlicher Name), Auswahl „Live-Leistung“ pro Gerät in den Einstellungen; Live-Werte aktualisieren sich ohne Neuladen
 - **1.3.1** – Ruhigeres Design: Karten und Einstellungen nutzen die Farben des Home-Assistant-Designs, nur noch dezenter Bernstein-Akzent; gedämpfte Standardfarben für neue Geräte
 - **1.3.0** – Neue Mini-Karte „HA-Strom Mini“: Tagesverbrauch in kWh und €, Antippen öffnet die große Übersicht als Fenster
 - **1.2.0** – Backup-System wie beim Kochbuch: Sicherung als ZIP herunterladen/einspielen, automatisches Backup per FTP/FTPS aufs Netzwerklaufwerk (täglich/wöchentlich, Uhrzeit, Anzahl aufbewahren, Verbindung testen, Jetzt sichern)
