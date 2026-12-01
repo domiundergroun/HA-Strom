@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.3.0";
+const HA_STROM_VERSION = "1.3.1";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -36,7 +36,7 @@ const svgIcon = (d, size = 20) =>
 
 const ENERGY_UNITS = { Wh: 0.001, kWh: 1, MWh: 1000, GWh: 1e6 };
 const POWER_UNITS = { W: 0.001, kW: 1, MW: 1000 };
-const PALETTE = ["#7c5cff", "#00b8d9", "#ff8a00", "#22c55e", "#ef4444", "#eab308", "#ec4899", "#14b8a6", "#3b82f6", "#f97316"];
+const PALETTE = ["#6b83d6", "#4fa3b5", "#d39a4a", "#6aa874", "#c9736b", "#b8a65a", "#a07fb5", "#5f9e93", "#7a8aa8", "#c98a63"];
 const ICON_SUGGESTIONS = [
   "mdi:television", "mdi:fridge", "mdi:washing-machine", "mdi:tumble-dryer", "mdi:dishwasher",
   "mdi:stove", "mdi:microwave", "mdi:coffee-maker", "mdi:kettle", "mdi:desktop-tower",
@@ -308,8 +308,8 @@ const CARD_CSS = `
 ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); }
 .wrap { padding: 16px; display:flex; flex-direction:column; gap:14px; font-family: var(--paper-font-body1_-_font-family, inherit); }
 header { display:flex; align-items:center; gap:12px; }
-.badge { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; color:#fff;
-  background: linear-gradient(135deg,#ffb300,#ff6d00); box-shadow: 0 6px 16px -6px rgba(255,109,0,.65); flex:none; }
+.badge { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; color:#f59e0b;
+  background: rgba(245,158,11,.14); flex:none; }
 .htext { flex:1; min-width:0; }
 .title { font-size:1.15rem; font-weight:650; color: var(--primary-text-color); line-height:1.2; }
 .sub { font-size:.82rem; color: var(--secondary-text-color); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -329,34 +329,37 @@ header { display:flex; align-items:center; gap:12px; }
   background: var(--card-background-color); color: var(--primary-text-color); color-scheme: light dark; }
 .btn { border:none; cursor:pointer; font: inherit; font-weight:600; padding:9px 14px; border-radius:10px;
   background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
-.hero { position:relative; border-radius:18px; padding:16px 16px 10px; color:#fff; overflow:hidden;
-  background: radial-gradient(120% 140% at 100% 0%, #7c3aed 0%, rgba(124,58,237,0) 55%), linear-gradient(150deg,#141b3d 0%,#23206b 55%,#3b1f8f 100%);
-  box-shadow: 0 10px 30px -14px rgba(59,31,143,.8); }
-.hero::after { content:""; position:absolute; right:-30px; top:-40px; width:160px; height:160px; opacity:.07;
-  background: no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='white' d='${P.bolt}'/></svg>"); pointer-events:none; }
+.hero { position:relative; border-radius:18px; padding:16px 16px 10px; color: var(--primary-text-color); overflow:hidden;
+  background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+.hero::after { content:""; position:absolute; right:-30px; top:-40px; width:160px; height:160px; opacity:.06;
+  background: no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23888' d='${P.bolt}'/></svg>"); pointer-events:none; }
 .hrow { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-.hlabel { display:flex; align-items:center; gap:6px; font-size:.8rem; font-weight:600; opacity:.8; text-transform:uppercase; letter-spacing:.06em; }
+.hlabel { display:flex; align-items:center; gap:6px; font-size:.8rem; font-weight:600; color: var(--secondary-text-color); text-transform:uppercase; letter-spacing:.06em; }
 .big { display:flex; align-items:baseline; gap:6px; margin-top:4px; }
 .big .v { font-size:2.6rem; font-weight:750; letter-spacing:-.02em; line-height:1; font-variant-numeric: tabular-nums; }
 .big .u { font-size:1rem; opacity:.75; font-weight:600; }
 .pills { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
 .pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-weight:700; font-size:.95rem;
-  background: rgba(255,255,255,.14); backdrop-filter: blur(4px); white-space:nowrap; }
-.pill.cost { background: linear-gradient(135deg,#ffb300,#ff7a00); color:#1b1035; }
+  background: rgba(127,127,127,.14); white-space:nowrap; }
+.pill.cost { background: rgba(245,158,11,.16); color: var(--primary-text-color); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); }
 .pill.live { font-size:.78rem; font-weight:600; }
 .pill.live .dot { width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 0 0 rgba(74,222,128,.7); animation: pulse 2s infinite; }
 @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)} 70%{box-shadow:0 0 0 7px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
-.meta { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:.78rem; opacity:.78; }
+.meta { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:.78rem; color: var(--secondary-text-color); }
 .phases { display:grid; grid-template-columns: repeat(auto-fit,minmax(80px,1fr)); gap:8px; margin-top:12px; }
-.phase { background: rgba(255,255,255,.09); border-radius:12px; padding:7px 10px; }
+.phase { background: var(--card-background-color, rgba(127,127,127,.08)); border-radius:12px; padding:7px 10px; }
 .phase .pl { font-size:.7rem; opacity:.75; font-weight:700; letter-spacing:.05em; }
 .phase .pv { font-weight:700; font-size:.95rem; font-variant-numeric: tabular-nums; }
-.phase .pb { height:4px; border-radius:4px; background: rgba(255,255,255,.15); margin-top:5px; overflow:hidden; }
-.phase .pb i { display:block; height:100%; border-radius:4px; background: linear-gradient(90deg,#ffd54f,#ff9100); }
+.phase .pb { height:4px; border-radius:4px; background: rgba(127,127,127,.2); margin-top:5px; overflow:hidden; }
+.phase .pb i { display:block; height:100%; border-radius:4px; background: #f59e0b; opacity:.8; }
 .chart { position:relative; margin-top:12px; }
 .chart svg { display:block; width:100%; height:130px; overflow:visible; }
 .chart .bar { cursor:pointer; }
-.chart .col:hover .bg { fill: rgba(255,255,255,.08); }
+.chart .col:hover .bg { fill: rgba(127,127,127,.1); }
+.chart .rest { fill: var(--secondary-text-color, #888); fill-opacity:.4; }
+.chart .ph { fill: var(--secondary-text-color, #888); fill-opacity:.2; }
+.chart .ax { fill: var(--secondary-text-color, #888); }
+.chart .gl { stroke: var(--divider-color, rgba(127,127,127,.3)); }
 .tip { position:absolute; pointer-events:none; background: rgba(10,12,30,.92); color:#fff; border-radius:10px; padding:8px 10px; font-size:.75rem;
   min-width:130px; transform: translate(-50%,-100%); white-space:nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index:2; display:none; }
 .tip b { font-size:.82rem; }
@@ -404,7 +407,7 @@ const DIALOG_CSS = `
   box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: up .25s ease; }
 @media (max-width: 600px) { .dlg { border-radius:0; max-height:100vh; height:100vh; } }
 .dh { display:flex; align-items:center; gap:12px; padding:16px 18px; border-bottom:1px solid var(--divider-color, rgba(127,127,127,.25)); }
-.dh .badge { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; color:#fff; background: linear-gradient(135deg,#ffb300,#ff6d00); }
+.dh .badge { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; color:#f59e0b; background: rgba(245,158,11,.14); }
 .dh h2 { margin:0; font-size:1.15rem; flex:1; }
 .iconbtn { width:38px; height:38px; border-radius:11px; border:none; cursor:pointer; display:grid; place-items:center; flex:none;
   background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); }
@@ -413,7 +416,7 @@ const DIALOG_CSS = `
 details.sec { flex:none; border-radius:16px; background: var(--secondary-background-color, rgba(127,127,127,.07)); overflow:hidden; }
 details.sec > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:12px; padding:13px 14px; user-select:none; }
 details.sec > summary::-webkit-details-marker { display:none; }
-.si { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:#fff; flex:none; }
+.si { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color: var(--secondary-text-color); background: rgba(127,127,127,.14); flex:none; }
 .st { flex:1; min-width:0; }
 .st b { display:block; font-size:.95rem; }
 .st span { display:block; font-size:.76rem; color: var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -426,7 +429,7 @@ details[open] .chev { transform: rotate(180deg); }
 label.f { display:flex; flex-direction:column; gap:4px; font-size:.75rem; color: var(--secondary-text-color); font-weight:600; }
 input, select { font: inherit; font-size:.9rem; padding:9px 11px; border-radius:11px; border:1px solid var(--divider-color, rgba(127,127,127,.35));
   background: var(--card-background-color, #fff); color: var(--primary-text-color); min-width:0; width:100%; box-sizing:border-box; color-scheme: light dark; }
-input[type=checkbox] { width:18px; height:18px; padding:0; accent-color: #ff7a00; flex:none; }
+input[type=checkbox] { width:18px; height:18px; padding:0; accent-color: var(--primary-color, #03a9f4); flex:none; }
 input:focus, select:focus { outline:2px solid var(--primary-color, #03a9f4); outline-offset:-1px; }
 .suffix { position:relative; }
 .suffix span { position:absolute; right:11px; top:50%; transform: translateY(-50%); font-size:.8rem; color: var(--secondary-text-color); pointer-events:none; }
@@ -449,15 +452,15 @@ input[type=color] { padding:3px; height:42px; cursor:pointer; }
 .opts { display:grid; gap:8px; margin-bottom:12px; }
 .opt { display:flex; gap:12px; align-items:flex-start; padding:11px 12px; border-radius:13px; cursor:pointer;
   background: var(--card-background-color, #fff); border:1.5px solid var(--divider-color, rgba(127,127,127,.25)); }
-.opt.on { border-color:#ff8a00; box-shadow: 0 0 0 3px rgba(255,138,0,.15); }
-.opt input { margin-top:2px; accent-color:#ff7a00; width:18px; height:18px; flex:none; }
+.opt.on { border-color: var(--primary-color, #03a9f4); }
+.opt input { margin-top:2px; accent-color: var(--primary-color, #03a9f4); width:18px; height:18px; flex:none; }
 .opt b { display:block; font-size:.9rem; }
 .opt span { display:block; font-size:.77rem; color: var(--secondary-text-color); margin-top:2px; line-height:1.35; }
 .check { display:flex; align-items:center; gap:8px; font-size:.85rem; cursor:pointer; }
 .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
 .btn { border:none; cursor:pointer; font: inherit; font-weight:600; padding:10px 16px; border-radius:11px; display:inline-flex; align-items:center; gap:6px; }
 .btn.sm { padding:7px 11px; font-size:.82rem; border-radius:9px; }
-.btn.prim { background: linear-gradient(135deg,#ffb300,#ff7a00); color:#1b1035; }
+.btn.prim { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
 .btn.sec { background: var(--card-background-color, #fff); color: var(--primary-text-color); border:1px solid var(--divider-color, rgba(127,127,127,.3)); }
 .btn.danger { background: rgba(239,68,68,.12); color: var(--error-color, #ef4444); }
 .btn.danger.confirm { background: var(--error-color, #ef4444); color:#fff; }
@@ -784,20 +787,20 @@ class HaStromCard extends HTMLElement {
       if (rest > 0) {
         const h = rest * scale;
         y -= h;
-        segs += `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${h}" fill="rgba(255,255,255,.42)"/>`;
+        segs += `<rect class="bar rest" x="${x}" y="${y}" width="${bw}" height="${h}"/>`;
       }
       const r = Math.min(4, bw / 2);
       const clipId = `c${i}`;
       const barH = top + ch - y;
       cols += `<g class="col" data-i="${i}">
         <rect class="bg" x="${i * slot}" y="0" width="${slot}" height="${H - bottom}" fill="transparent" rx="6"/>
-        ${future || total <= 0 ? `<rect x="${x}" y="${top + ch - 3}" width="${bw}" height="3" rx="1.5" fill="rgba(255,255,255,${future ? ".12" : ".22"})"/>` :
+        ${future || total <= 0 ? `<rect x="${x}" y="${top + ch - 3}" width="${bw}" height="3" rx="1.5" class="ph" style="fill-opacity:${future ? ".12" : ".25"}"/>` :
           `<clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${bw}" height="${barH}" rx="${r}"/></clipPath><g clip-path="url(#${clipId})">${segs}</g>`}
       </g>`;
     });
     // Achsenbeschriftung
     let labels = "";
-    const lab = (i, t) => `<text x="${i * slot + slot / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.6)">${t}</text>`;
+    const lab = (i, t) => `<text x="${i * slot + slot / 2}" y="${H - 4}" text-anchor="middle" font-size="11" class="ax">${t}</text>`;
     range.buckets.forEach((b, i) => {
       const dt = new Date(b.start);
       if (range.step === "hour") {
@@ -811,8 +814,8 @@ class HaStromCard extends HTMLElement {
     });
     const grid = [0.5, 1].map((f) => {
       const y = top + ch - ch * f;
-      return `<line x1="0" x2="${W - gutter + 4}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 4"/>
-        <text x="${W}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="rgba(255,255,255,.5)">${fmtKwh(max * f)} kWh</text>`;
+      return `<line x1="0" x2="${W - gutter + 4}" y1="${y}" y2="${y}" class="gl" stroke-dasharray="3 4"/>
+        <text x="${W}" y="${y + 3.5}" text-anchor="end" font-size="10" class="ax" opacity=".8">${fmtKwh(max * f)} kWh</text>`;
     }).join("");
     this._chartTotals = totals;
     return `<svg viewBox="0 0 ${W} ${H}">${grid}${cols}${labels}</svg>`;
@@ -872,7 +875,7 @@ class HaStromCard extends HTMLElement {
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
           <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} %</span>${w !== null ? `<span>· ${fmtW(w)} jetzt</span>` : ""}</div>
-          <div class="dbar"><i style="width:${(x.total / max) * 100}%;background:linear-gradient(90deg,${esc(color)}aa,${esc(color)})"></i></div>
+          <div class="dbar"><i style="width:${(x.total / max) * 100}%;background:${esc(color)};opacity:.75"></i></div>
         </div>
         <div class="dright"><div class="dkwh">${fmtKwh(x.total)} <small>kWh</small></div><div class="deur">${fmtEur(x.total * price)}</div></div>
       </div>`;
@@ -1016,7 +1019,7 @@ class HaStromSettingsDialog extends HTMLElement {
   }
   _section(key, icon, color, title, sub, content) {
     return `<details class="sec" data-sec="${key}" ${this._open.has(key) ? "open" : ""}>
-      <summary><div class="si" style="background:${color}">${svgIcon(icon, 19)}</div>
+      <summary><div class="si">${svgIcon(icon, 19)}</div>
         <div class="st"><b>${title}</b><span>${sub}</span></div><span class="chev">${svgIcon(P.chevron, 22)}</span></summary>
       <div class="sc">${content}</div></details>`;
   }
@@ -1573,20 +1576,19 @@ function errText(err) {
 const MINI_CSS = `
 :host { display:block; }
 ha-card { overflow:hidden; border-radius: var(--ha-card-border-radius, 16px); cursor:pointer; height:100%; box-sizing:border-box; }
-.mini { position:relative; display:flex; align-items:center; gap:12px; padding:12px 14px; color:#fff; height:100%; box-sizing:border-box;
-  background: radial-gradient(120% 160% at 100% 0%, #7c3aed 0%, rgba(124,58,237,0) 55%), linear-gradient(150deg,#141b3d 0%,#23206b 55%,#3b1f8f 100%);
+.mini { position:relative; display:flex; align-items:center; gap:12px; padding:12px 14px; color: var(--primary-text-color); height:100%; box-sizing:border-box;
   transition: filter .2s; }
-.mini:hover { filter: brightness(1.08); }
-.mini:active { filter: brightness(.95); }
+.mini:hover { background: rgba(127,127,127,.06); }
+.mini:active { background: rgba(127,127,127,.12); }
 .badge { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex:none;
-  background: linear-gradient(135deg,#ffb300,#ff6d00); box-shadow: 0 6px 16px -6px rgba(255,109,0,.7); }
+  color:#f59e0b; background: rgba(245,158,11,.14); }
 .txt { flex:1; min-width:0; }
-.lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; opacity:.75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color: var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .val { display:flex; align-items:baseline; gap:5px; margin-top:1px; }
 .val b { font-size:1.6rem; font-weight:750; letter-spacing:-.02em; line-height:1.1; font-variant-numeric: tabular-nums; }
 .val span { font-size:.85rem; opacity:.75; font-weight:600; }
 .right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
-.cost { padding:5px 10px; border-radius:999px; font-weight:750; font-size:.95rem; background: linear-gradient(135deg,#ffb300,#ff7a00); color:#1b1035; white-space:nowrap; }
+.cost { padding:5px 10px; border-radius:999px; font-weight:700; font-size:.95rem; background: rgba(245,158,11,.16); box-shadow: inset 0 0 0 1px rgba(245,158,11,.45); white-space:nowrap; }
 .live { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; }
 .live i { width:6px; height:6px; border-radius:50%; background:#4ade80; }
 .warn { position:absolute; top:6px; right:8px; width:8px; height:8px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 2px rgba(0,0,0,.25); }

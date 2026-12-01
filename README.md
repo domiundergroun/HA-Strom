@@ -39,6 +39,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.3.1** – Ruhigeres Design: Karten und Einstellungen nutzen die Farben des Home-Assistant-Designs, nur noch dezenter Bernstein-Akzent; gedämpfte Standardfarben für neue Geräte
 - **1.3.0** – Neue Mini-Karte „HA-Strom Mini“: Tagesverbrauch in kWh und €, Antippen öffnet die große Übersicht als Fenster
 - **1.2.0** – Backup-System wie beim Kochbuch: Sicherung als ZIP herunterladen/einspielen, automatisches Backup per FTP/FTPS aufs Netzwerklaufwerk (täglich/wöchentlich, Uhrzeit, Anzahl aufbewahren, Verbindung testen, Jetzt sichern)
 - **1.1.0** – Quelle für Gesamtverbrauch wählbar (Zähler / Geräte / Energie-Dashboard), Import aus dem Energie-Dashboard, Fehlwert-Schutz, Messwert-Editor mit Ausreißer-Suche, Backup-System, einklappbare Einstellungen
