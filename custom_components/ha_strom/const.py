@@ -2,7 +2,7 @@
 
 DOMAIN = "ha_strom"
 NAME = "HA-Strom"
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 STORAGE_KEY = f"{DOMAIN}.settings"
 BACKUP_STORAGE_KEY = f"{DOMAIN}.ftp_backup"
@@ -18,6 +18,7 @@ DEFAULT_SETTINGS: dict = {
     "total_source": "meter",
     "main_sensors": [],
     "main_power_sensor": "",
+    "main_power_sensors": [],
     "price_ct": 35.0,
     "base_fee_month": 0.0,
     "chart_type": "bar",

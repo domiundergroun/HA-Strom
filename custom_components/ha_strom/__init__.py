@@ -63,12 +63,22 @@ MAIN_SENSOR_SCHEMA = vol.Schema(
     extra=vol.REMOVE_EXTRA,
 )
 
+POWER_SENSOR_SCHEMA = vol.Schema(
+    {
+        vol.Required("entity_id"): cv.string,
+        vol.Optional("label", default=""): cv.string,
+        vol.Optional("invert", default=False): cv.boolean,
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+
 SETTINGS_SCHEMA = vol.Schema(
     {
         vol.Optional("title", default="Stromverbrauch"): cv.string,
         vol.Optional("total_source", default="meter"): vol.In(["meter", "devices", "energy"]),
         vol.Optional("main_sensors", default=[]): [MAIN_SENSOR_SCHEMA],
         vol.Optional("main_power_sensor", default=""): cv.string,
+        vol.Optional("main_power_sensors", default=[]): [POWER_SENSOR_SCHEMA],
         vol.Optional("price_ct", default=35.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
         vol.Optional("base_fee_month", default=0.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=10000)),
         vol.Optional("chart_type", default="bar"): vol.In(["bar", "line", "pie"]),

@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.8.0";
+const HA_STROM_VERSION = "1.9.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -212,7 +212,16 @@ function devicePowerId(hass, d) {
   return d.power_entity || findPowerSensor(hass, d.entity_id);
 }
 /* Live-Leistung der Wohnung in W (oder null) */
+function phaseLiveW(hass, ps) {
+  const v = livePowerW(hass, ps?.entity_id);
+  return v === null ? null : ps.invert ? -v : v;
+}
 function mainLiveW(hass, settings, mainDefs) {
+  const phs = (settings.main_power_sensors || []).filter((x) => x.entity_id);
+  if (phs.length) {
+    const lives = phs.map((x) => phaseLiveW(hass, x)).filter((v) => v !== null);
+    if (lives.length) return lives.reduce((a, b) => a + b, 0);
+  }
   if (settings.main_power_sensor) {
     const v = livePowerW(hass, settings.main_power_sensor);
     if (v !== null) return v;
@@ -497,7 +506,8 @@ header { display:flex; align-items:center; gap:12px; }
 .meta { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:.78rem; color: var(--secondary-text-color); }
 .phases { display:grid; grid-template-columns: repeat(auto-fit,minmax(80px,1fr)); gap:8px; margin-top:12px; }
 .phase { background: var(--card-background-color, rgba(127,127,127,.08)); border-radius:12px; padding:7px 10px; }
-.phase .pl { font-size:.7rem; opacity:.75; font-weight:700; letter-spacing:.05em; }
+.phase .pl { font-size:.7rem; opacity:.75; font-weight:700; letter-spacing:.05em; display:flex; justify-content:space-between; gap:6px; }
+.phase .pw { font-weight:600; letter-spacing:0; font-variant-numeric: tabular-nums; }
 .phase .pv { font-weight:700; font-size:.95rem; font-variant-numeric: tabular-nums; }
 .phase .pb { height:4px; border-radius:4px; background: rgba(127,127,127,.2); margin-top:5px; overflow:hidden; }
 .phase .pb i { display:block; height:100%; border-radius:4px; background: #f59e0b; opacity:.8; }
@@ -767,6 +777,11 @@ class HaStromCard extends HTMLElement {
       const v = mainLiveW(this._hass, this._settings, this._mainDefs());
       if (v !== null) main.textContent = fmtW(v);
     }
+    const phs = (this._settings.main_power_sensors || []).filter((x) => x.entity_id);
+    for (const el of root.querySelectorAll("[data-live-ph]")) {
+      const v = phaseLiveW(this._hass, phs[Number(el.dataset.livePh)]);
+      if (v !== null) el.textContent = fmtW(v);
+    }
     for (const el of root.querySelectorAll("[data-live-dev]")) {
       const v = livePowerW(this._hass, el.dataset.liveDev);
       if (v === null) continue;
@@ -1011,9 +1026,14 @@ class HaStromCard extends HTMLElement {
 
     const phases = hasMain && d && d.phases.length > 1 ? (() => {
       const max = Math.max(...d.phases.map((p) => p.total), 0.0001);
-      return `<div class="phases">${d.phases.map((p) => `
-        <div class="phase"><div class="pl">${esc(p.label)}</div><div class="pv">${fmtKwh(p.total)} <small style="opacity:.7;font-weight:500">kWh</small></div>
-        <div class="pb"><i style="width:${(p.total / max) * 100}%"></i></div></div>`).join("")}</div>`;
+      const phs = (this._settings.main_power_sensors || []).filter((x) => x.entity_id);
+      const withLive = phs.length === d.phases.length;
+      return `<div class="phases">${d.phases.map((p, i) => {
+        const w = withLive ? phaseLiveW(this._hass, phs[i]) : null;
+        return `
+        <div class="phase"><div class="pl">${esc(p.label)}${withLive ? `<span class="pw" data-live-ph="${i}">${w === null ? "–" : fmtW(w)}</span>` : ""}</div><div class="pv">${fmtKwh(p.total)} <small style="opacity:.7;font-weight:500">kWh</small></div>
+        <div class="pb"><i style="width:${(p.total / max) * 100}%"></i></div></div>`;
+      }).join("")}</div>`;
     })() : "";
 
     return `
@@ -1350,6 +1370,10 @@ const DEFAULTS = {
 function normalizeSettings(s) {
   const o = { ...DEFAULTS, ...(s || {}) };
   o.main_sensors = (o.main_sensors || []).map((m) => ({ entity_id: m.entity_id || "", label: m.label || "" }));
+  o.main_power_sensors = (o.main_power_sensors || []).map((m, i) => ({ entity_id: m.entity_id || "", label: m.label || `L${i + 1}`, invert: !!m.invert }));
+  // alte Einstellung (ein einzelner Leistungssensor) übernehmen
+  if (!o.main_power_sensors.length && o.main_power_sensor) o.main_power_sensors = [{ entity_id: o.main_power_sensor, label: "Gesamt", invert: false }];
+  o.main_power_sensor = "";
   o.devices = (o.devices || []).map((d, i) => ({
     name: d.name || "", entity_id: d.entity_id || "", icon: d.icon && d.icon !== "mdi:power-plug" ? d.icon : "",
     color: d.color || PALETTE[i % PALETTE.length], invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
@@ -1441,7 +1465,7 @@ class HaStromSettingsDialog extends HTMLElement {
     const opt = (x) => `<option value="${esc(x.id)}" ${x.id === value ? "selected" : ""}>${esc(x.name)} · ${esc(x.unit)}${x.hasStats ? "" : " ⚠"}</option>`;
     const known = list.some((x) => x.id === value);
     return `<select class="sel" data-path="${path}">
-      <option value="" ${!value ? "selected" : ""}>${onlyPower ? "– keiner –" : "– Sensor wählen –"}</option>
+      <option value="" ${!value ? "selected" : ""}>${onlyPower ? "– Leistungssensor wählen –" : "– Sensor wählen –"}</option>
       ${value && !known ? `<option value="${esc(value)}" selected>${esc(friendly(this.hass, value))}</option>` : ""}
       ${energy.length ? `<optgroup label="Energie (kWh) – empfohlen">${energy.map(opt).join("")}</optgroup>` : ""}
       ${power.length ? `<optgroup label="Leistung (W) – wird hochgerechnet">${power.map(opt).join("")}</optgroup>` : ""}
@@ -1528,8 +1552,25 @@ class HaStromSettingsDialog extends HTMLElement {
       if (!ids.length || ids.some((x) => !x)) return "Automatisch – nichts gefunden";
       return `Automatisch: ${ids.length > 1 ? `Summe aus ${ids.length} Sensoren` : friendly(this.hass, ids[0])}`;
     })();
-    const powerSel = `<label class="f" style="margin-top:12px">Live-Leistung der Wohnung (W)
-        ${this._powerSelect(s.main_power_sensor || "", "main_power_sensor", null, autoMain)}</label>`;
+    const phs = s.main_power_sensors;
+    const livePrev = phs.filter((x) => x.entity_id).map((x) => ({ l: x.label, v: phaseLiveW(this.hass, x) }));
+    const liveSum = livePrev.filter((x) => x.v !== null).reduce((a, x) => a + x.v, 0);
+    const powerSel = s.total_source === "devices" ? `<p class="desc" style="margin-top:12px">Live-Leistung: Summe der Geräte.</p>` : `
+      <h4 class="sub divided">${svgIcon(P.flash, 18)}Live-Leistung der Wohnung (W)</h4>
+      <p class="desc">Die Leistungssensoren deines Zählers, z. B. beim Meross 3-Phasen-Zähler L1, L2 und L3 einzeln. Auf der Startseite steht die Summe. Bleibt die Liste leer, wird automatisch gesucht (${esc(autoMain.replace(/^Automatisch: ?/, ""))}).</p>
+      ${phs.map((x, i) => `
+        <div class="item main">
+          <input data-path="main_power_sensors.${i}.label" placeholder="L${i + 1}" value="${esc(x.label)}">
+          ${this._sensorSelect(x.entity_id, `main_power_sensors.${i}.entity_id`, true)}
+          <button class="iconbtn del" data-act="del-pw" data-i="${i}" title="Entfernen">${svgIcon(P.del)}</button>
+          <div class="row3"><label class="check"><input type="checkbox" data-path="main_power_sensors.${i}.invert" data-bool="1" ${x.invert ? "checked" : ""}> Werte umkehren (Stromwandler verdreht)</label>
+            ${x.entity_id ? `<span>jetzt: <b>${(() => { const v = phaseLiveW(this.hass, x); return v === null ? "nicht verfügbar" : fmtW(v); })()}</b></span>` : ""}</div>
+        </div>`).join("")}
+      <div class="btnrow" style="margin-top:0">
+        <button class="add" data-act="add-pw" style="flex:1">${svgIcon(P.plus, 18)} Phase / Leistungssensor hinzufügen</button>
+        ${!phs.length ? `<button class="btn sec sm" data-act="add-pw3">L1–L3 anlegen</button>` : ""}
+      </div>
+      ${livePrev.length ? `<div class="note ok">Summe jetzt: <b>${fmtW(liveSum)}</b>${livePrev.length > 1 ? ` (${livePrev.map((x) => `${esc(x.l || "?")} ${x.v === null ? "–" : fmtW(x.v)}`).join(" · ")})` : ""}</div>` : ""}`;
     const srcNames = { meter: "Gesamtzähler", devices: "Summe der Geräte", energy: "Energie-Dashboard" };
     const source = `<div class="opts">
         ${opt("meter", "Gesamtzähler (Verteilung)", "Eigener Stromzähler, z. B. 3-phasig in der Verteilung.")}
@@ -1725,7 +1766,7 @@ class HaStromSettingsDialog extends HTMLElement {
       const d = this.settings.devices[Number(path.split(".")[1])];
       if (!d.name && v) d.name = friendly(this.hass, v);
       this._render();
-    } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || path === "total_source" || path === "filter_enabled" || path === "chart_type")) {
+    } else if (isChange && (/entity_id$/.test(path) || /power_entity$/.test(path) || path === "main_power_sensor" || /^main_power_sensors\.\d+\.(entity_id|invert)$/.test(path) || path === "total_source" || path === "filter_enabled" || path === "chart_type")) {
       this._render();
     } else if (/^devices\.\d+\.(icon|color|name)$/.test(path)) {
       const i = Number(path.split(".")[1]);
@@ -1752,6 +1793,9 @@ class HaStromSettingsDialog extends HTMLElement {
     if (a === "close") return this._close();
     if (a === "icon-pick") this._iconPick = this._iconPick === Number(el.dataset.i) ? null : Number(el.dataset.i);
     if (a === "pick-icon") { s.devices[Number(el.dataset.i)].icon = el.dataset.icon; this._iconPick = null; }
+    if (a === "add-pw") s.main_power_sensors.push({ entity_id: "", label: `L${s.main_power_sensors.length + 1}`, invert: false });
+    if (a === "add-pw3") s.main_power_sensors = ["L1", "L2", "L3"].map((l) => ({ entity_id: "", label: l, invert: false }));
+    if (a === "del-pw") s.main_power_sensors.splice(Number(el.dataset.i), 1);
     if (a === "add-main") s.main_sensors.push({ entity_id: "", label: `L${s.main_sensors.length + 1}` });
     if (a === "del-main") s.main_sensors.splice(Number(el.dataset.i), 1);
     if (a === "add-dev") s.devices.push({ name: "", entity_id: "", icon: "", color: PALETTE[s.devices.length % PALETTE.length], invert: false, max_kw: 0 });
@@ -1984,7 +2028,8 @@ class HaStromSettingsDialog extends HTMLElement {
       total_source: s.total_source || "meter",
       price_ct: Number(s.price_ct) || 0,
       base_fee_month: Number(s.base_fee_month) || 0,
-      main_power_sensor: s.main_power_sensor || "",
+      main_power_sensor: "",
+      main_power_sensors: s.main_power_sensors.filter((x) => x.entity_id).map((x, i) => ({ entity_id: x.entity_id, label: x.label || `L${i + 1}`, invert: !!x.invert })),
       chart_type: s.chart_type || "bar",
       filter_enabled: s.filter_enabled !== false,
       max_device_kw: Number(s.max_device_kw) || 3.7,

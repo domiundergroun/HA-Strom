@@ -42,6 +42,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.9.0** – Live-Leistung der Wohnung aus mehreren Leistungssensoren (z. B. Meross 3-Phasen-Zähler L1/L2/L3), Summe auf der Startseite, Live-Wert je Phase in den Phasen-Kacheln, „Werte umkehren“ bei verdrehtem Stromwandler
 - **1.8.0** – Diagrammart in den Einstellungen wählbar: Balken, Linie (Gesamt mit Fläche + größte Geräte) oder Torte (Ring mit Anteilen und Legende)
 - **1.7.1** – Tage mit Pfeilen durchschalten (heute, gestern, …); Zeitraum-Taste nur noch als Kalendersymbol; breite Ansicht: Zahnrad ganz rechts; Hinweis „kWh … · Leistung jetzt“ und ct/kWh-Zeile unten entfernt
 - **1.7.0** – Monatsansicht mit Monatsnamen (z. B. „November 2026“) und Pfeilen zum Vor- und Zurückblättern; Angaben bei den Geräten passen sich dem Zeitraum an („% im Monat“ statt „% von heute“)
