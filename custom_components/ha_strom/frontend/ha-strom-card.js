@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.9.0";
+const HA_STROM_VERSION = "1.10.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -34,6 +34,7 @@ const P = {
   chartBar: "M22 21H2V3h2v16h2v-9h4v9h2V6h4v13h2v-5h4z",
   chartLine: "m16 11.78 4.24-7.33 1.73 1-5.23 9.05-6.51-3.75L5.46 19H22v2H2V3h2v14.54L9.5 8z",
   chartDonut: "M13 2.05v3.03c3.39.49 6 3.39 6 6.92 0 .9-.18 1.75-.5 2.54l2.62 1.53c.56-1.24.88-2.62.88-4.07 0-5.18-3.95-9.45-9-9.95M12 19a7 7 0 0 1-7-7c0-3.53 2.61-6.43 6-6.92V2.05c-5.06.5-9 4.76-9 9.95a10 10 0 0 0 10 10c3.3 0 6.23-1.61 8.05-4.09l-2.6-1.53A6.89 6.89 0 0 1 12 19",
+  meter: "M21 11a9 9 0 0 0-18 0c0 3.92 2.5 7.24 6 8.5V22h2v-2.06c.33.06.66.06 1 .06s.67 0 1-.06V22h2v-2.5c3.5-1.26 6-4.58 6-8.5m-9 7c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7M8 7h8v2H8zm4.75 3-3 3L11 14.25 9.75 15.5l1.5 1.5 3-3L13 12.75l1.25-1.25z",
   refresh: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z",
 };
 const svgIcon = (d, size = 20) =>
@@ -573,13 +574,14 @@ header { display:flex; align-items:center; gap:12px; }
   .devs { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
 }
 @container (min-width: 900px) {
-  .wrap { padding:20px 22px; gap:18px; display:grid; grid-template-columns: auto minmax(0,1fr) minmax(340px, 460px) auto; align-items:center; column-gap:14px; }
+  .wrap { padding:20px 22px; gap:18px; display:grid; grid-template-columns: auto minmax(0,1fr) minmax(340px, 460px) auto auto; align-items:center; column-gap:12px; }
   .wrap > * { grid-column: 1 / -1; }
   .wrap > header { display:contents; }
   header > .badge { grid-row:1; grid-column:1; }
   header > .htext { grid-row:1; grid-column:2; }
   .wrap > .tabs { grid-row:1; grid-column:3; }
-  header > .gear { grid-row:1; grid-column:4; }
+  header > .meterbtn { grid-row:1; grid-column:4; }
+  header > .gear { grid-row:1; grid-column:5; }
   .hero { display:grid; grid-template-columns: 290px minmax(0,1fr); grid-template-areas: "top chart" "meta chart" "phases chart"; grid-template-rows: auto auto 1fr;
     column-gap:32px; padding:22px 24px 14px; }
   .hero::after { display:none; }
@@ -881,6 +883,8 @@ class HaStromCard extends HTMLElement {
       this._load();
     } else if (a === "settings") {
       this._openSettings();
+    } else if (a === "meterdlg") {
+      this._openMeter();
     } else if (a === "anomalies") {
       this._openSettings("values", this._data?.anomalies);
     } else if (a === "refresh") {
@@ -976,6 +980,7 @@ class HaStromCard extends HTMLElement {
       <header>
         <div class="badge">${svgIcon(P.bolt, 24)}</div>
         <div class="htext"><div class="title">${esc(s.title || "Stromverbrauch")}</div><div class="sub">${esc(this._subtitle(range))}</div></div>
+        ${this._backend ? `<button class="iconbtn meterbtn" data-action="meterdlg" title="Stromzähler-Abgleich">${svgIcon(P.meter, 22)}</button>` : ""}
         <button class="iconbtn gear" data-action="settings" title="Einstellungen">${svgIcon(P.cog, 22)}</button>
       </header>
       <div class="tabs">${tabs}</div>
@@ -1327,6 +1332,15 @@ class HaStromCard extends HTMLElement {
     }
     return `<div class="sect"><h3>Geräte</h3>${hasMain ? `<span class="hint">${fmtNum(covered, 0)} % einzeln erfasst</span>` : ""}</div>
       <div class="devs">${sorted.map(row).join("")}${rest}</div>`;
+  }
+
+  _openMeter() {
+    if (document.querySelector("ha-strom-meter-dialog")) return;
+    const dlg = document.createElement("ha-strom-meter-dialog");
+    dlg.hass = this._hass;
+    dlg.settings = this._settings;
+    dlg.mainDefs = this._mainDefs();
+    document.body.appendChild(dlg);
   }
 
   _openSettings(section, anomalies) {
@@ -2320,6 +2334,291 @@ class HaStromPopup extends HTMLElement {
   _close() { this.remove(); this.onClose && this.onClose(); }
 }
 
+/* ------------------------------------------------------------------ */
+/*  Stromzähler-Abgleich                                               */
+/* ------------------------------------------------------------------ */
+const fmtMeter = (v) => new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v);
+const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+
+/* Gemessenen Verbrauch zwischen beliebigen Zeitpunkten berechnen */
+async function buildConsumption(hass, settings, mainDefs, startMs, endMs) {
+  const devDefs = (settings.devices || []).filter((d) => d.entity_id).map((d) => ({ ...d, isDevice: true }));
+  const defs = mainDefs.length ? mainDefs.map((m) => ({ ...m, isDevice: false })) : devDefs;
+  const ids = defs.map((x) => x.entity_id);
+  const hourStart = new Date(endMs); hourStart.setMinutes(0, 0, 0);
+  const cut = Math.max(startMs, Math.min(endMs, hourStart.getTime() - 3.6e6));
+  const [longPart, shortPart] = await Promise.all([
+    fetchPart(hass, ids, startMs, cut, "hour"),
+    fetchPart(hass, ids, cut, endMs, "5minute"),
+  ]);
+  const map = new Map();
+  let dataStart = null;
+  for (const def of defs) {
+    for (const r of [...(longPart[def.entity_id] || []), ...(shortPart[def.entity_id] || [])]) {
+      const hours = Math.max(1 / 12, (r.end - r.start) / 3.6e6);
+      const c = checkValue(settings, def, r.kwh, hours);
+      if (c.bad) continue;
+      if (dataStart === null || r.start < dataStart) dataStart = r.start;
+      const key = r.start;
+      const cur = map.get(key) || { s: r.start, e: r.end, v: 0 };
+      cur.v += c.v;
+      cur.e = Math.max(cur.e, r.end);
+      map.set(key, cur);
+    }
+  }
+  const rows = [...map.values()].sort((a, b) => a.s - b.s);
+  const prefix = [0];
+  for (const r of rows) prefix.push(prefix[prefix.length - 1] + r.v);
+  // kumulierter Verbrauch bis Zeitpunkt t (Teilstunden anteilig)
+  const C = (t) => {
+    let lo = 0, hi = rows.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].e <= t) lo = m + 1; else hi = m; }
+    let sum = prefix[lo];
+    for (let i = lo; i < rows.length && rows[i].s < t; i++) sum += rows[i].v * Math.min(1, (t - rows[i].s) / Math.max(1, rows[i].e - rows[i].s));
+    return sum;
+  };
+  return { C, dataStart, usesDevices: !mainDefs.length };
+}
+
+async function computeMeter(hass, settings, mainDefs, meter) {
+  const readings = (meter.readings || []).map((r) => ({ ...r, t: new Date(r.ts).getTime() })).sort((a, b) => a.t - b.t);
+  const now = Date.now();
+  if (!readings.length) return { readings: [], months: [], expectedNow: null };
+  const first = new Date(readings[0].t);
+  const firstMonth = new Date(first.getFullYear(), first.getMonth(), 1);
+  const start = new Date(Math.min(firstMonth.getTime(), readings[0].t)); start.setMinutes(0, 0, 0);
+  const cons = await buildConsumption(hass, settings, mainDefs, start.getTime(), now);
+  const { C } = cons;
+  const expectedAt = (t) => {
+    let ref = readings[0];
+    for (const r of readings) if (r.t <= t) ref = r;
+    return { value: ref.value + C(t) - C(ref.t), ref };
+  };
+  const out = readings.map((r, i) => {
+    if (i === 0) return { ...r };
+    const prev = readings[i - 1];
+    const measured = C(r.t) - C(prev.t);
+    const expected = prev.value + measured;
+    const meterUse = r.value - prev.value;
+    return { ...r, expected, dev: r.value - expected, measured, meterUse };
+  });
+  const last = readings[readings.length - 1];
+  const nowExp = expectedAt(now);
+  const months = [];
+  const stored = new Map((meter.monthly || []).map((m) => [m.month, m]));
+  for (let d = new Date(firstMonth); d.getTime() <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const key = monthKey(d);
+    const ok = cons.dataStart !== null && d.getTime() >= cons.dataStart - 3.6e6;
+    months.push({ month: key, ts: d.getTime(), computed: ok ? expectedAt(d.getTime()).value : null, stored: stored.get(key) || null });
+  }
+  // gespeicherte Monate, die vor der ersten Ablesung liegen, trotzdem zeigen
+  for (const m of meter.monthly || []) if (!months.some((x) => x.month === m.month)) {
+    const [y, mo] = m.month.split("-").map(Number);
+    months.push({ month: m.month, ts: new Date(y, mo - 1, 1).getTime(), computed: null, stored: m });
+  }
+  months.sort((a, b) => a.ts - b.ts);
+  return {
+    readings: out, months, last, now,
+    expectedNow: nowExp.value, measuredSinceLast: C(now) - C(last.t),
+    totalMeter: last.value - readings[0].value, totalMeasured: C(last.t) - C(readings[0].t),
+    dataStart: cons.dataStart, usesDevices: cons.usesDevices,
+  };
+}
+
+const METER_CSS = `
+.hero2 { border-radius:16px; padding:16px 18px; background: rgba(245,158,11,.12); box-shadow: inset 0 0 0 1px rgba(245,158,11,.35); }
+.hero2 .l { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--secondary-text-color); }
+.hero2 .v { font-size:2.1rem; font-weight:750; letter-spacing:-.01em; font-variant-numeric: tabular-nums; margin-top:2px; }
+.hero2 .v small { font-size:1rem; font-weight:600; color: var(--secondary-text-color); margin-left:4px; }
+.hero2 .s { font-size:.8rem; color: var(--secondary-text-color); margin-top:4px; line-height:1.45; }
+.card2 { border-radius:16px; padding:14px; background: var(--hs-surface); }
+.card2 h3 { margin:0 0 10px; font-size:.95rem; display:flex; align-items:center; gap:8px; }
+.card2 h3 .r { margin-left:auto; }
+.addgrid { display:grid; grid-template-columns: 1.2fr 1.3fr; gap:10px; }
+.addgrid .full { grid-column: 1 / -1; }
+@media (max-width: 480px) { .addgrid { grid-template-columns: 1fr; } }
+td.n, th.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.dev { font-weight:700; }
+.dev.ok { color:#16a34a; }
+.dev.warn { color: var(--warning-color, #f59e0b); }
+.dev.bad { color: var(--error-color, #ef4444); }
+.muted { color: var(--secondary-text-color); font-size:.78rem; }
+.tag.save { background: rgba(34,197,94,.14); color:#16a34a; }
+tr.cur td { font-weight:600; }
+`;
+
+class HaStromMeterDialog extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._meter = null;
+    this._calc = null;
+    this._loading = true;
+    this._note = null;
+    this._confirm = null;
+    this._form = { value: "", when: "", note: "" };
+  }
+
+  connectedCallback() {
+    const ha = document.querySelector("home-assistant");
+    if (ha) {
+      const cs = getComputedStyle(ha);
+      for (const v of ["--card-background-color", "--primary-text-color", "--secondary-text-color", "--secondary-background-color",
+        "--divider-color", "--primary-color", "--error-color", "--warning-color", "--paper-font-body1_-_font-family"]) {
+        const val = cs.getPropertyValue(v);
+        if (val) this.style.setProperty(v, val.trim());
+      }
+    }
+    const n = new Date();
+    this._form.when = `${toDateInput(n)}T${pad(n.getHours())}:${pad(n.getMinutes())}`;
+    this.shadowRoot.addEventListener("click", (e) => this._onClick(e));
+    this.shadowRoot.addEventListener("input", (e) => { const k = e.target?.dataset?.f; if (k) this._form[k] = e.target.value; });
+    this._key = (e) => { if (e.key === "Escape") this._close(); };
+    window.addEventListener("keydown", this._key);
+    this._render();
+    this._reload();
+  }
+  disconnectedCallback() { window.removeEventListener("keydown", this._key); }
+  _close() { this.remove(); this.onClose && this.onClose(); }
+
+  async _reload(recalc = false) {
+    this._loading = true; this._render();
+    try {
+      this._meter = await this.hass.callWS({ type: "ha_strom/meter/get" });
+      this._calc = await computeMeter(this.hass, this.settings, this.mainDefs, this._meter);
+      // fehlende Monatsersten automatisch speichern (bzw. alle bei „neu berechnen“)
+      const todo = this._calc.months.filter((m) => m.computed !== null && (recalc || !m.stored));
+      if (todo.length) {
+        this._meter = await this.hass.callWS({ type: "ha_strom/meter/monthly", replace: recalc, entries: todo.map((m) => ({ month: m.month, value: Math.round(m.computed * 10) / 10 })) });
+        const stored = new Map(this._meter.monthly.map((m) => [m.month, m]));
+        for (const m of this._calc.months) m.stored = stored.get(m.month) || null;
+      }
+    } catch (err) {
+      this._note = { type: "bad", text: errText(err) };
+    }
+    this._loading = false;
+    this._render();
+  }
+
+  _devHtml(dev, base) {
+    if (dev === undefined) return `<span class="muted">Startwert</span>`;
+    const pct = base > 0 ? (dev / base) * 100 : 0;
+    const cls = Math.abs(pct) <= 3 ? "ok" : Math.abs(pct) <= 10 ? "warn" : "bad";
+    return `<span class="dev ${cls}">${dev >= 0 ? "+" : "−"}${fmtMeter(Math.abs(dev))} kWh</span>${base > 0 ? `<div class="muted">${dev >= 0 ? "+" : "−"}${fmtNum(Math.abs(pct), 1)} %</div>` : ""}`;
+  }
+
+  _render() {
+    const c = this._calc;
+    const when = (t, withTime = true) => new Date(t).toLocaleString("de-DE", withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" });
+    let hero;
+    if (this._loading && !c) hero = `<div class="hero2"><div class="l">Erwarteter Zählerstand jetzt</div><div class="v"><span class="spin"></span></div></div>`;
+    else if (!c || !c.readings.length) hero = `<div class="hero2"><div class="l">Noch kein Zählerstand</div>
+      <div class="s" style="font-size:.9rem;color:var(--primary-text-color)">Lies deinen Hausstromzähler ab und trage den Stand unten ein. Ab dann rechnet HA-Strom mit und zeigt dir jederzeit, welcher Stand auf dem Zähler stehen sollte.</div></div>`;
+    else hero = `<div class="hero2"><div class="l">Erwarteter Zählerstand jetzt</div>
+      <div class="v">${fmtMeter(c.expectedNow)}<small>kWh</small></div>
+      <div class="s">Letzte Ablesung ${when(c.last.t)}: <b>${fmtMeter(c.last.value)} kWh</b> + seitdem gemessen <b>${fmtKwh(c.measuredSinceLast)} kWh</b>${c.usesDevices ? "<br>Hinweis: Ohne Gesamtzähler wird die Summe der Geräte verwendet." : ""}</div></div>`;
+
+    const add = `<div class="card2"><h3>${svgIcon(P.plus, 18)}Zählerstand eintragen</h3>
+      <div class="addgrid">
+        <label class="f">Zählerstand<div class="suffix"><input type="text" inputmode="decimal" autocomplete="off" data-f="value" value="${esc(this._form.value)}" placeholder="${c?.expectedNow ? fmtMeter(c.expectedNow).replace(/\./g, "") : "z. B. 23456,7"}"><span>kWh</span></div></label>
+        <label class="f">Abgelesen am<input type="datetime-local" data-f="when" value="${esc(this._form.when)}"></label>
+        <label class="f full">Notiz (optional)<input data-f="note" value="${esc(this._form.note)}" placeholder="z. B. Jahresablesung Netzbetreiber"></label>
+      </div>
+      <div class="btnrow"><button class="btn prim" data-act="add">${svgIcon(P.save, 16)}Zählerstand speichern</button></div>
+      ${this._note ? `<div class="note ${this._note.type || ""}">${this._note.html || esc(this._note.text)}</div>` : ""}</div>`;
+
+    let list = "";
+    if (c?.readings.length) {
+      const rows = [...c.readings].reverse().map((r) => `<tr>
+        <td class="t">${when(r.t)}${r.note ? `<div class="muted">${esc(r.note)}</div>` : ""}</td>
+        <td class="n"><b>${fmtMeter(r.value)}</b></td>
+        <td class="n">${r.expected !== undefined ? fmtMeter(r.expected) : "–"}</td>
+        <td class="n">${this._devHtml(r.dev, r.meterUse)}</td>
+        <td class="a">${this.hass?.user?.is_admin ? `<button class="btn danger sm ${this._confirm === r.id ? "confirm" : ""}" data-act="del" data-id="${esc(r.id)}">${this._confirm === r.id ? "Wirklich?" : svgIcon(P.del, 16)}</button>` : ""}</td></tr>`).join("");
+      const sum = c.readings.length > 1 ? (() => {
+        const pct = c.totalMeter > 0 ? (c.totalMeasured / c.totalMeter) * 100 : 0;
+        return `<div class="muted" style="margin-top:10px">Seit der ersten Ablesung: laut Zähler <b>${fmtMeter(c.totalMeter)} kWh</b>, in HA-Strom gemessen <b>${fmtMeter(c.totalMeasured)} kWh</b> (${fmtNum(pct, 1)} %).</div>`;
+      })() : "";
+      list = `<div class="card2"><h3>${svgIcon(P.table, 18)}Ablesungen <span class="muted r">${c.readings.length}</span></h3>
+        <div class="tablewrap"><table><tr><th>Abgelesen</th><th class="n">Zähler</th><th class="n">Erwartet</th><th class="n">Abweichung</th><th></th></tr>${rows}</table></div>${sum}</div>`;
+    }
+
+    let months = "";
+    if (c?.months.length) {
+      const ms = c.months;
+      const rows = ms.map((m, i) => {
+        const val = m.stored ? m.stored.value : m.computed;
+        const next = ms[i + 1];
+        const nextVal = next ? (next.stored ? next.stored.value : next.computed) : c.expectedNow;
+        const use = val !== null && nextVal !== null ? nextVal - val : null;
+        const d = new Date(m.ts);
+        const cur = !next;
+        return `<tr class="${cur ? "cur" : ""}"><td class="t">1. ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}</td>
+          <td class="n">${val === null ? `<span class="muted">keine Messdaten</span>` : `<b>${fmtMeter(val)}</b>`}</td>
+          <td class="n">${use === null ? "–" : `${fmtKwh(use)} kWh${cur ? `<div class="muted">bisher</div>` : ""}`}</td>
+          <td class="a">${m.stored ? `<span class="tag save">gespeichert</span>` : val !== null ? `<span class="tag auto">berechnet</span>` : ""}</td></tr>`;
+      }).reverse().join("");
+      months = `<div class="card2"><h3>${svgIcon(P.cal, 18)}Zählerstand am Monatsersten
+          <button class="btn sec sm r" data-act="recalc" ${this._loading ? "disabled" : ""}>${svgIcon(P.refresh, 15)}Neu berechnen</button></h3>
+        <div class="tablewrap"><table><tr><th>Stichtag</th><th class="n">Zählerstand</th><th class="n">Verbrauch im Monat</th><th></th></tr>${rows}</table></div>
+        <div class="muted" style="margin-top:8px">Jeder Monatserste wird automatisch berechnet und gespeichert. „Neu berechnen“ übernimmt neue Ablesungen in alle Monatswerte.</div></div>`;
+    }
+
+    const scroll = this.shadowRoot.querySelector(".body")?.scrollTop || 0;
+    this.shadowRoot.innerHTML = `<style>${DIALOG_CSS}${METER_CSS}</style>
+      <div class="backdrop" data-act="close"></div>
+      <div class="dlg" role="dialog" aria-label="Stromzähler-Abgleich">
+        <div class="dh"><div class="badge">${svgIcon(P.meter, 22)}</div><h2>Stromzähler-Abgleich</h2>
+          <button class="iconbtn" data-act="close" title="Schließen">${svgIcon(P.close)}</button></div>
+        <div class="body">${hero}${add}${list}${months}
+          ${this._loading && c ? `<div class="muted"><span class="spin"></span> Wird berechnet …</div>` : ""}</div>
+      </div>`;
+    const body = this.shadowRoot.querySelector(".body");
+    if (body) body.scrollTop = scroll;
+  }
+
+  async _onClick(e) {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const a = el.dataset.act;
+    if (a !== "del") this._confirm = null;
+    if (a === "close") return this._close();
+    if (a === "recalc") return this._reload(true);
+    if (a === "del") {
+      if (this._confirm !== el.dataset.id) { this._confirm = el.dataset.id; return this._render(); }
+      this._confirm = null;
+      try { await this.hass.callWS({ type: "ha_strom/meter/delete", reading_id: el.dataset.id }); }
+      catch (err) { this._note = { type: "bad", text: errText(err) }; }
+      return this._reload(true);
+    }
+    if (a === "add") {
+      const raw = String(this._form.value).trim().replace(/\s/g, "");
+      // „23.456,7“ / „23456,7“ (deutsch) oder „23456.7“
+      const value = Number(raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw);
+      const when = new Date(this._form.when);
+      if (!this._form.value || Number.isNaN(value)) { this._note = { type: "bad", text: "Bitte den Zählerstand in kWh eintragen." }; return this._render(); }
+      if (Number.isNaN(when.getTime()) || when.getTime() > Date.now() + 6e4) { this._note = { type: "bad", text: "Bitte ein gültiges Datum eintragen (nicht in der Zukunft)." }; return this._render(); }
+      // Ablesung „jetzt“ (letzte 15 Min.) direkt mit dem erwarteten Stand vergleichen;
+      // ältere Ablesungen zeigen ihre Abweichung in der Liste
+      const before = this._calc?.readings.length && when.getTime() >= this._calc.last.t && Date.now() - when.getTime() < 15 * 6e4;
+      el.disabled = true;
+      try {
+        await this.hass.callWS({ type: "ha_strom/meter/add", ts: when.toISOString(), value, note: this._form.note || "" });
+        const dev = before ? value - this._calc.expectedNow : null;
+        this._note = dev === null
+          ? { type: "ok", text: `Zählerstand ${fmtMeter(value)} kWh gespeichert.` }
+          : { type: Math.abs(dev) <= Math.max(1, this._calc.measuredSinceLast * 0.05) ? "ok" : "bad", html: `Gespeichert: <b>${fmtMeter(value)} kWh</b> · erwartet waren ${fmtMeter(this._calc.expectedNow)} kWh → Abweichung <b>${dev >= 0 ? "+" : "−"}${fmtMeter(Math.abs(dev))} kWh</b>` };
+        this._form.value = ""; this._form.note = "";
+        const n = new Date();
+        this._form.when = `${toDateInput(n)}T${pad(n.getHours())}:${pad(n.getMinutes())}`;
+      } catch (err) {
+        this._note = { type: "bad", text: errText(err) };
+      }
+      return this._reload(true);
+    }
+  }
+}
+
 if (!customElements.get("ha-strom-settings-dialog")) customElements.define("ha-strom-settings-dialog", HaStromSettingsDialog);
 if (!customElements.get("ha-strom-card")) {
   customElements.define("ha-strom-card", HaStromCard);
@@ -2357,3 +2656,4 @@ if (!customElements.get("ha-strom-mini-wide-card")) {
     documentationURL: "https://github.com/domiundergroun/HA-Strom",
   });
 }
+if (!customElements.get("ha-strom-meter-dialog")) customElements.define("ha-strom-meter-dialog", HaStromMeterDialog);

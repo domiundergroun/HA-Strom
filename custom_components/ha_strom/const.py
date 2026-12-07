@@ -2,10 +2,11 @@
 
 DOMAIN = "ha_strom"
 NAME = "HA-Strom"
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 STORAGE_KEY = f"{DOMAIN}.settings"
 BACKUP_STORAGE_KEY = f"{DOMAIN}.ftp_backup"
+METER_STORAGE_KEY = f"{DOMAIN}.meter"
 STORAGE_VERSION = 1
 
 URL_BASE = "/ha_strom_static"

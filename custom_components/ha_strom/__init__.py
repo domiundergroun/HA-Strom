@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import io
+import uuid
 import json
 import logging
 import zipfile
@@ -26,6 +27,7 @@ from .http_api import HaStromBackupView
 from .backup import DEFAULT_BACKUP, BackupError, BackupManager, clean_backup_config, public_backup, test_connection
 from .const import (
     BACKUP_STORAGE_KEY,
+    METER_STORAGE_KEY,
     CARD_FILENAME,
     DEFAULT_SETTINGS,
     DOMAIN,
@@ -100,6 +102,8 @@ class StromData:
         self._backup_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, BACKUP_STORAGE_KEY)
         self.settings: dict[str, Any] = SETTINGS_SCHEMA(copy.deepcopy(DEFAULT_SETTINGS))
         self.backup: dict[str, Any] = copy.deepcopy(DEFAULT_BACKUP)
+        self._meter_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, METER_STORAGE_KEY)
+        self.meter: dict[str, Any] = {"readings": [], "monthly": []}
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()
@@ -108,6 +112,12 @@ class StromData:
                 self.settings = SETTINGS_SCHEMA(stored)
             except vol.Invalid as err:
                 _LOGGER.warning("Gespeicherte Einstellungen ungültig, nutze Standard: %s", err)
+        meter = await self._meter_store.async_load()
+        if isinstance(meter, dict):
+            self.meter = {
+                "readings": [r for r in meter.get("readings", []) if isinstance(r, dict)],
+                "monthly": [m for m in meter.get("monthly", []) if isinstance(m, dict)],
+            }
         backup = await self._backup_store.async_load()
         if isinstance(backup, dict):
             self.backup = {**copy.deepcopy(DEFAULT_BACKUP), **{k: v for k, v in backup.items() if k in DEFAULT_BACKUP}}
@@ -118,6 +128,42 @@ class StromData:
         self.hass.bus.async_fire(EVENT_SETTINGS_UPDATED, {})
         return self.settings
 
+    # ---------------------------------------------------------- Zählerstände
+    async def _save_meter(self) -> None:
+        self.meter["readings"].sort(key=lambda r: r["ts"])
+        self.meter["monthly"].sort(key=lambda m: m["month"])
+        await self._meter_store.async_save(self.meter)
+
+    async def async_add_reading(self, ts: str, value: float, note: str) -> dict[str, Any]:
+        parsed = dt_util.parse_datetime(ts)
+        if parsed is None:
+            raise ValueError("Ungültiges Datum")
+        self.meter["readings"].append(
+            {
+                "id": uuid.uuid4().hex,
+                "ts": dt_util.as_utc(parsed).isoformat(),
+                "value": float(value),
+                "note": note,
+                "created": dt_util.utcnow().isoformat(timespec="seconds"),
+            }
+        )
+        await self._save_meter()
+        return self.meter
+
+    async def async_delete_reading(self, reading_id: str) -> dict[str, Any]:
+        self.meter["readings"] = [r for r in self.meter["readings"] if r.get("id") != reading_id]
+        await self._save_meter()
+        return self.meter
+
+    async def async_save_monthly(self, entries: list[dict[str, Any]], replace: bool) -> dict[str, Any]:
+        current = {} if replace else {m["month"]: m for m in self.meter["monthly"]}
+        now = dt_util.utcnow().isoformat(timespec="seconds")
+        for entry in entries:
+            current[entry["month"]] = {"month": entry["month"], "value": float(entry["value"]), "saved": now}
+        self.meter["monthly"] = list(current.values())
+        await self._save_meter()
+        return self.meter
+
     # ------------------------------------------------------------- Sicherung
     def backup_payload(self) -> dict[str, Any]:
         return {
@@ -126,6 +172,7 @@ class StromData:
             "app_version": VERSION,
             "exported": dt_util.utcnow().isoformat(timespec="seconds"),
             "settings": self.settings,
+            "meter": self.meter,
         }
 
     async def async_build_backup(self) -> bytes:
@@ -171,10 +218,20 @@ class StromData:
             settings = await self.async_save(data["settings"])
         except vol.Invalid as err:
             raise ValueError(f"Die Sicherung enthält ungültige Einstellungen: {err}") from err
+        meter = data.get("meter")
+        if isinstance(meter, dict):
+            self.meter = {
+                "readings": [r for r in meter.get("readings", []) if isinstance(r, dict) and "ts" in r and "value" in r],
+                "monthly": [m for m in meter.get("monthly", []) if isinstance(m, dict) and "month" in m and "value" in m],
+            }
+            for r in self.meter["readings"]:
+                r.setdefault("id", uuid.uuid4().hex)
+            await self._save_meter()
         return {
             "settings": settings,
             "main_sensors": len(settings["main_sensors"]),
             "devices": len(settings["devices"]),
+            "readings": len(self.meter["readings"]),
         }
 
     # ------------------------------------------------- Automatisches Backup
@@ -190,7 +247,10 @@ class StromData:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Websocket-Befehle registrieren (einmalig)."""
-    for cmd in (ws_get_settings, ws_save_settings, ws_backup_get, ws_backup_save, ws_backup_test, ws_backup_run):
+    for cmd in (
+        ws_get_settings, ws_save_settings, ws_backup_get, ws_backup_save, ws_backup_test, ws_backup_run,
+        ws_meter_get, ws_meter_add, ws_meter_delete, ws_meter_monthly,
+    ):
         websocket_api.async_register_command(hass, cmd)
     return True
 
@@ -324,3 +384,64 @@ async def ws_backup_run(hass: HomeAssistant, connection: websocket_api.ActiveCon
         connection.send_error(msg["id"], "backup_failed", str(err))
         return
     connection.send_result(msg["id"], {"backup": public_backup(data.backup), "message": message})
+
+
+# ------------------------------------------------------------------ Zählerstände
+@websocket_api.websocket_command({vol.Required("type"): "ha_strom/meter/get"})
+@callback
+def ws_meter_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Gespeicherte Zählerstände liefern."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], data.meter)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_strom/meter/add",
+        vol.Required("ts"): str,
+        vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100000000)),
+        vol.Optional("note", default=""): str,
+    }
+)
+@websocket_api.async_response
+async def ws_meter_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Zählerstand speichern."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+    try:
+        meter = await data.async_add_reading(msg["ts"], msg["value"], msg["note"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], meter)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_strom/meter/delete", vol.Required("reading_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_meter_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Zählerstand löschen."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], await data.async_delete_reading(msg["reading_id"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_strom/meter/monthly",
+        vol.Required("entries"): [
+            {vol.Required("month"): vol.Match(r"^\d{4}-\d{2}$"), vol.Required("value"): vol.Coerce(float)}
+        ],
+        vol.Optional("replace", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_meter_monthly(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Zählerstände zum Monatsersten speichern."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], await data.async_save_monthly(msg["entries"], msg["replace"]))
+
