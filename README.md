@@ -44,6 +44,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.11.1** – Fehler behoben: „Gerät hinzufügen“ und „Geräte aus Energie-Dashboard importieren“ funktionierten in v1.11.0 nicht
 - **1.11.0** – Geräte können mehrere Sensoren haben (z. B. Induktionskochfeld über 2 Kanäle), Werte werden zusammengezählt; bessere Zuordnung der Leistungssensoren bei Mehrkanal-Zählern; Symbol „Induktionskochfeld“
 - **1.10.0** – Stromzähler-Abgleich: Zählerstände eintragen und speichern, erwarteter Zählerstand, Abweichungen, Zählerstand am Monatsersten (automatisch gespeichert); Zählerstände sind Teil der ZIP-Sicherung
 - **1.9.0** – Live-Leistung der Wohnung aus mehreren Leistungssensoren (z. B. Meross 3-Phasen-Zähler L1/L2/L3), Summe auf der Startseite, Live-Wert je Phase in den Phasen-Kacheln, „Werte umkehren“ bei verdrehtem Stromwandler
