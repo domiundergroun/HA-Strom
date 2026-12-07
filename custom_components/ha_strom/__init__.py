@@ -53,6 +53,12 @@ DEVICE_SCHEMA = vol.Schema(
         vol.Optional("invert", default=False): cv.boolean,
         vol.Optional("max_kw", default=0.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
         vol.Optional("power_entity", default=""): cv.string,
+        vol.Optional("extra_sensors", default=[]): [
+            vol.Schema(
+                {vol.Required("entity_id"): cv.string, vol.Optional("power_entity", default=""): cv.string},
+                extra=vol.REMOVE_EXTRA,
+            )
+        ],
     },
     extra=vol.REMOVE_EXTRA,
 )

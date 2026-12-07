@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.10.0";
+const HA_STROM_VERSION = "1.11.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -51,7 +51,7 @@ const ICON_SUGGESTIONS = [
   "mdi:speaker", "mdi:fan", "mdi:robot-vacuum", "mdi:ev-station", "mdi:power-plug",
 ];
 const ICON_CATALOG = [
-  ["Küche", [["mdi:fridge", "Kühlschrank"], ["mdi:fridge-industrial-outline", "Gefrierschrank"], ["mdi:stove", "Herd / Backofen"], ["mdi:microwave", "Mikrowelle"],
+  ["Küche", [["mdi:fridge", "Kühlschrank"], ["mdi:fridge-industrial-outline", "Gefrierschrank"], ["mdi:stove", "Herd / Backofen"], ["mdi:induction", "Induktionskochfeld"], ["mdi:microwave", "Mikrowelle"],
     ["mdi:coffee-maker", "Kaffeemaschine"], ["mdi:kettle", "Wasserkocher"], ["mdi:toaster", "Toaster"], ["mdi:dishwasher", "Geschirrspüler"],
     ["mdi:pot-steam", "Kochtopf / Airfryer"], ["mdi:blender-outline", "Mixer"], ["mdi:countertop-outline", "Küchengerät"]]],
   ["Wohnen & Unterhaltung", [["mdi:television", "Fernseher"], ["mdi:projector", "Beamer"], ["mdi:speaker", "Lautsprecher"], ["mdi:gamepad-variant", "Spielkonsole"],
@@ -81,7 +81,8 @@ const ICON_RULES = [
   [/geschirr|spuel/, "mdi:dishwasher"],
   [/trockner|dryer/, "mdi:tumble-dryer"],
   [/wasch/, "mdi:washing-machine"],
-  [/backofen|ofen|herd|kochfeld|ceran|induktion/, "mdi:stove"],
+  [/induktion|kochfeld|ceran|kochplatte/, "mdi:induction"],
+  [/backofen|ofen|herd/, "mdi:stove"],
   [/mikrowelle|microwave/, "mdi:microwave"],
   [/kaffee|espresso|siebtraeger|coffee/, "mdi:coffee-maker"],
   [/wasserkocher|kettle/, "mdi:kettle"],
@@ -189,8 +190,13 @@ function findPowerSensor(hass, energyId) {
   // 1. gleiches Gerät in Home Assistant (z. B. Tasmota/Shelly: ENERGY Total ↔ ENERGY Power)
   const devId = hass.entities?.[energyId]?.device_id;
   if (devId) {
+    // bei Mehrkanal-Geräten (z. B. Meross 3-Phasen) den Kanal mit dem ähnlichsten Namen wählen
+    const generic = new Set(["sensor", "energy", "energie", "total", "power", "leistung", "today", "consumption", "verbrauch", "kwh", "w", "current"]);
+    const toks = (id) => new Set(`${id} ${hass.states[id]?.attributes?.friendly_name || ""}`.toLowerCase().split(/[^a-z0-9äöü]+/).filter((t) => t && !generic.has(t)));
+    const eT = toks(energyId);
+    const sim = (id) => { let n = 0; for (const t of toks(id)) if (eT.has(t)) n++; return n; };
     const cands = Object.values(hass.entities).filter((e) => e.device_id === devId && isPower(e.entity_id)).map((e) => e.entity_id);
-    cands.sort((a, b) => score(b) - score(a));
+    cands.sort((a, b) => (sim(b) * 3 + score(b)) - (sim(a) * 3 + score(a)));
     if (cands.length) found = cands[0];
   }
   // 2. ähnlicher Name
@@ -212,6 +218,26 @@ function findPowerSensor(hass, energyId) {
 function devicePowerId(hass, d) {
   return d.power_entity || findPowerSensor(hass, d.entity_id);
 }
+/* Alle Sensoren eines Geräts (z. B. Induktionskochfeld über 2 Kanäle) */
+function deviceSensors(d) {
+  return [{ entity_id: d.entity_id, power_entity: d.power_entity || "" }, ...(d.extra_sensors || [])].filter((x) => x.entity_id);
+}
+/* Live-Leistung eines Geräts = Summe aller seiner Sensoren */
+function deviceLiveW(hass, d) {
+  const vals = deviceSensors(d).map((sn) => livePowerW(hass, sn.power_entity || findPowerSensor(hass, sn.entity_id))).filter((v) => v !== null);
+  if (!vals.length) return null;
+  return vals.reduce((a, v) => a + (d.invert ? Math.abs(v) : v), 0);
+}
+/* Messgrößen aller Geräte einzeln aufgelöst: ein Eintrag je Sensor */
+function deviceSensorDefs(settings) {
+  const out = [];
+  for (const d of settings.devices || []) {
+    const sens = deviceSensors(d);
+    sens.forEach((sn, k) => out.push({ ...d, entity_id: sn.entity_id, isDevice: true, deviceKey: d.entity_id,
+      sensorName: sens.length > 1 ? `${d.name || friendly(null, d.entity_id)} · Sensor ${k + 1}` : d.name }));
+  }
+  return out;
+}
 /* Live-Leistung der Wohnung in W (oder null) */
 function phaseLiveW(hass, ps) {
   const v = livePowerW(hass, ps?.entity_id);
@@ -228,7 +254,7 @@ function mainLiveW(hass, settings, mainDefs) {
     if (v !== null) return v;
   }
   if ((settings.total_source || "meter") === "devices") {
-    const lives = (settings.devices || []).filter((d) => d.entity_id).map((d) => livePowerW(hass, devicePowerId(hass, d))).filter((v) => v !== null);
+    const lives = (settings.devices || []).filter((d) => d.entity_id).map((d) => deviceLiveW(hass, d)).filter((v) => v !== null);
     return lives.length ? lives.reduce((a, b) => a + b, 0) : null;
   }
   if (!mainDefs.length) return null;
@@ -393,7 +419,7 @@ async function loadEnergy(hass, settings, range, mainDefs) {
   const devDefs = (settings.devices || []).filter((d) => d.entity_id).map((d) => ({ ...d, isDevice: true }));
   const defs = new Map();
   for (const m of mainDefs) defs.set(m.entity_id, { ...m, isDevice: false });
-  for (const d of devDefs) if (!defs.has(d.entity_id)) defs.set(d.entity_id, d);
+  for (const d of deviceSensorDefs(settings)) if (!defs.has(d.entity_id)) defs.set(d.entity_id, { ...d, name: d.sensorName });
   const ids = [...defs.keys()];
   const now = Date.now();
   const qEnd = Math.min(range.end.getTime(), now);
@@ -437,7 +463,11 @@ async function loadEnergy(hass, settings, range, mainDefs) {
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const mainSeries = new Array(range.buckets.length).fill(0);
   for (const m of mainDefs) series[m.entity_id].forEach((v, i) => (mainSeries[i] += v));
-  const devices = devDefs.map((d) => ({ ...d, series: series[d.entity_id], total: sum(series[d.entity_id]) }));
+  const devices = devDefs.map((d) => {
+    const ser = new Array(range.buckets.length).fill(0);
+    for (const sn of deviceSensors(d)) (series[sn.entity_id] || []).forEach((v, i) => (ser[i] += v));
+    return { ...d, series: ser, total: sum(ser), sensorCount: deviceSensors(d).length };
+  });
   return {
     range,
     hasMain: mainDefs.length > 0,
@@ -646,6 +676,13 @@ input:focus, select:focus { outline:2px solid var(--primary-color, #03a9f4); out
 .item.dev { grid-template-columns: 44px 1fr 38px; align-items:center; }
 .item .row2 { grid-column: 1 / -1; display:grid; grid-template-columns: 1fr 1fr 52px; gap:8px; }
 .item .row2b { grid-column: 1 / -1; }
+.item .xs { grid-column: 1 / -1; border-radius:12px; padding:10px; background: var(--hs-surface); border-left:3px solid var(--primary-color, #03a9f4); }
+.xsh { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:.85rem; }
+.xsh span { flex:1; font-size:.75rem; color: var(--secondary-text-color); }
+.xsg { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+@media (max-width: 480px) { .xsg { grid-template-columns: 1fr; } }
+.addxs { grid-column: 1 / -1; display:flex; align-items:center; gap:6px; justify-self:start; border:none; background:transparent; cursor:pointer;
+  color: var(--primary-color, #03a9f4); font: inherit; font-size:.82rem; font-weight:600; padding:2px 0; }
 .item .row3 { grid-column: 1 / -1; display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:.8rem; color: var(--secondary-text-color); }
 .item .row3 .suffix { width:150px; }
 .item .row3 .suffix input { padding:6px 46px 6px 9px; font-size:.85rem; }
@@ -765,7 +802,7 @@ class HaStromCard extends HTMLElement {
   _restLive() {
     const main = mainLiveW(this._hass, this._settings || {}, this._mainDefs());
     if (main === null) return null;
-    const devs = (this._settings.devices || []).filter((d) => d.entity_id).map((d) => livePowerW(this._hass, devicePowerId(this._hass, d)));
+    const devs = (this._settings.devices || []).filter((d) => d.entity_id).map((d) => deviceLiveW(this._hass, d));
     if (devs.some((v) => v === null)) return null;
     return Math.max(0, main - devs.reduce((a, b) => a + b, 0));
   }
@@ -785,7 +822,8 @@ class HaStromCard extends HTMLElement {
       if (v !== null) el.textContent = fmtW(v);
     }
     for (const el of root.querySelectorAll("[data-live-dev]")) {
-      const v = livePowerW(this._hass, el.dataset.liveDev);
+      const dv = (this._settings.devices || []).find((d) => d.entity_id === el.dataset.liveDev);
+      const v = dv ? deviceLiveW(this._hass, dv) : null;
       if (v === null) continue;
       el.querySelector("span").textContent = fmtW(v);
       el.classList.toggle("on", v >= 2);
@@ -1303,14 +1341,14 @@ class HaStromCard extends HTMLElement {
     const sorted = [...devs].sort((a, b) => b.total - a.total);
     const row = (x) => {
       const share = total > 0 ? (x.total / total) * 100 : 0;
-      const pid = devicePowerId(this._hass, x);
-      const w = livePowerW(this._hass, pid);
+      const pid = x.entity_id;
+      const w = deviceLiveW(this._hass, x);
       const color = x.color || "#7c5cff";
       return `<div class="dev">
         <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(deviceIcon(x))}"></ha-icon></div>
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
-          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % ${this._periodWord().share}</span></div>
+          <div class="dsub"><span>${fmtNum(share, share < 10 ? 1 : 0)} % ${this._periodWord().share}${x.sensorCount > 1 ? ` · ${x.sensorCount} Sensoren` : ""}</span></div>
           <div class="dbar"><i style="width:${(x.total / max) * 100}%;background:${esc(color)};opacity:.75"></i></div>
         </div>
         <div class="dright"><div class="dkwh">${fmtKwh(x.total)} <small>kWh</small></div><div class="deur">${fmtEur(x.total * price)}</div>
@@ -1391,6 +1429,7 @@ function normalizeSettings(s) {
   o.devices = (o.devices || []).map((d, i) => ({
     name: d.name || "", entity_id: d.entity_id || "", icon: d.icon && d.icon !== "mdi:power-plug" ? d.icon : "",
     color: d.color || PALETTE[i % PALETTE.length], invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
+    extra_sensors: (d.extra_sensors || []).map((x) => ({ entity_id: x.entity_id || "", power_entity: x.power_entity || "" })),
   }));
   return o;
 }
@@ -1512,7 +1551,7 @@ class HaStromSettingsDialog extends HTMLElement {
     const out = [];
     const add = (id, name, isDevice, extra = {}) => { if (id && !out.some((x) => x.entity_id === id)) out.push({ entity_id: id, name, isDevice, ...extra }); };
     for (const m of mainDefsFor(this.hass, s, this._prefs)) add(m.entity_id, `${m.label ? m.label + " · " : ""}${friendly(this.hass, m.entity_id)}`, false);
-    for (const d of s.devices) add(d.entity_id, d.name || friendly(this.hass, d.entity_id), true, { invert: d.invert, max_kw: d.max_kw });
+    for (const d of deviceSensorDefs(s)) add(d.entity_id, d.sensorName || friendly(this.hass, d.entity_id), true, { invert: d.invert, max_kw: d.max_kw });
     return out;
   }
 
@@ -1604,7 +1643,18 @@ class HaStromSettingsDialog extends HTMLElement {
           <input type="color" data-path="devices.${i}.color" value="${esc(d.color)}" title="Farbe">
         </div>
         ${this._iconPick === i ? this._renderIconPicker(d, i) : ""}
-        <label class="f row2b">Live-Leistung (W)${this._powerSelect(d.power_entity || "", `devices.${i}.power_entity`, d.entity_id ? findPowerSensor(this.hass, d.entity_id) : null)}</label>
+        <label class="f row2b">${d.extra_sensors.length ? "Live-Leistung Sensor 1 (W)" : "Live-Leistung (W)"}${this._powerSelect(d.power_entity || "", `devices.${i}.power_entity`, d.entity_id ? findPowerSensor(this.hass, d.entity_id) : null)}</label>
+        ${d.extra_sensors.map((x, k) => `
+          <div class="xs">
+            <div class="xsh"><b>Sensor ${k + 2}</b><span>wird zu „${esc(d.name || "Gerät")}“ dazugezählt</span>
+              <button class="iconbtn sm del" data-act="del-xs" data-i="${i}" data-k="${k}" title="Sensor entfernen">${svgIcon(P.del, 18)}</button></div>
+            <div class="xsg">
+              <label class="f">Energie / Verbrauch${this._sensorSelect(x.entity_id, `devices.${i}.extra_sensors.${k}.entity_id`)}</label>
+              <label class="f">Live-Leistung (W)${this._powerSelect(x.power_entity || "", `devices.${i}.extra_sensors.${k}.power_entity`, x.entity_id ? findPowerSensor(this.hass, x.entity_id) : null)}</label>
+            </div>
+            ${this._warn(x.entity_id)}
+          </div>`).join("")}
+        <button class="addxs" data-act="add-xs" data-i="${i}">${svgIcon(P.plus, 16)} Weiteren Sensor für dieses Gerät (z. B. 2. Kanal)</button>
         <div class="row3">
           <label class="check"><input type="checkbox" data-path="devices.${i}.invert" data-bool="1" ${d.invert ? "checked" : ""}> Werte umkehren (Stecker verdreht)</label>
           <label class="check">Max.<div class="suffix"><input type="number" step="0.1" min="0" data-path="devices.${i}.max_kw" data-num="1" value="${d.max_kw || ""}" placeholder="${esc(s.max_device_kw)}"><span>kW</span></div></label>
@@ -1807,6 +1857,8 @@ class HaStromSettingsDialog extends HTMLElement {
     if (a === "close") return this._close();
     if (a === "icon-pick") this._iconPick = this._iconPick === Number(el.dataset.i) ? null : Number(el.dataset.i);
     if (a === "pick-icon") { s.devices[Number(el.dataset.i)].icon = el.dataset.icon; this._iconPick = null; }
+    if (a === "add-xs") s.devices[Number(el.dataset.i)].extra_sensors.push({ entity_id: "", power_entity: "" });
+    if (a === "del-xs") s.devices[Number(el.dataset.i)].extra_sensors.splice(Number(el.dataset.k), 1);
     if (a === "add-pw") s.main_power_sensors.push({ entity_id: "", label: `L${s.main_power_sensors.length + 1}`, invert: false });
     if (a === "add-pw3") s.main_power_sensors = ["L1", "L2", "L3"].map((l) => ({ entity_id: "", label: l, invert: false }));
     if (a === "del-pw") s.main_power_sensors.splice(Number(el.dataset.i), 1);
@@ -2052,6 +2104,7 @@ class HaStromSettingsDialog extends HTMLElement {
       devices: s.devices.filter((d) => d.entity_id).map((d) => ({
         name: d.name || friendly(this.hass, d.entity_id), entity_id: d.entity_id, icon: d.icon || "",
         color: d.color || "#7c5cff", invert: !!d.invert, max_kw: Number(d.max_kw) || 0, power_entity: d.power_entity || "",
+        extra_sensors: (d.extra_sensors || []).filter((x) => x.entity_id).map((x) => ({ entity_id: x.entity_id, power_entity: x.power_entity || "" })),
       })),
     };
   }
@@ -2342,8 +2395,7 @@ const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 
 /* Gemessenen Verbrauch zwischen beliebigen Zeitpunkten berechnen */
 async function buildConsumption(hass, settings, mainDefs, startMs, endMs) {
-  const devDefs = (settings.devices || []).filter((d) => d.entity_id).map((d) => ({ ...d, isDevice: true }));
-  const defs = mainDefs.length ? mainDefs.map((m) => ({ ...m, isDevice: false })) : devDefs;
+  const defs = mainDefs.length ? mainDefs.map((m) => ({ ...m, isDevice: false })) : deviceSensorDefs(settings);
   const ids = defs.map((x) => x.entity_id);
   const hourStart = new Date(endMs); hourStart.setMinutes(0, 0, 0);
   const cut = Math.max(startMs, Math.min(endMs, hourStart.getTime() - 3.6e6));
