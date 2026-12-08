@@ -101,6 +101,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("price_ct", default=35.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
         vol.Optional("base_fee_month", default=0.0): vol.All(vol.Coerce(float), vol.Range(min=0, max=10000)),
         vol.Optional("chart_type", default="bar"): vol.In(["bar", "line", "pie"]),
+        vol.Optional("fill_gaps", default=True): cv.boolean,
         vol.Optional("filter_enabled", default=True): cv.boolean,
         vol.Optional("max_device_kw", default=3.7): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=1000)),
         vol.Optional("max_main_kw", default=15.0): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=10000)),

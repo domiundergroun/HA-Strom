@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.12.0";
+const HA_STROM_VERSION = "1.13.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -463,6 +463,11 @@ async function loadEnergy(hass, settings, range, mainDefs) {
   const seenBad = new Set();
   const rowsOf = (id) => [...(longPart[id] || []), ...(shortPart[id] || [])];
   // Werte eines Sensors (optional nur im Zeitraum from–to) in Zeitfenster einsortieren
+  // Zeitpunkte, für die der Gesamtzähler Messwerte hat
+  const covered = new Set();
+  for (const m of mainDefs) for (const r of rowsOf(m.entity_id)) covered.add(r.start);
+  const fill = mainDefs.length > 0 && settings.fill_gaps !== false;
+  const gapSeries = new Array(range.buckets.length).fill(0);
   const collect = (id, def, from = -Infinity, to = Infinity) => {
     const arr = new Array(range.buckets.length).fill(0);
     for (const r of rowsOf(id)) {
@@ -478,7 +483,11 @@ async function loadEnergy(hass, settings, range, mainDefs) {
         continue;
       }
       const i = bucketIdx(r.start);
-      if (i >= 0) arr[i] += c.v;
+      if (i >= 0) {
+        arr[i] += c.v;
+        // Gerät misst, Gesamtzähler hatte zu der Zeit noch keine Daten → Lücke füllen
+        if (fill && def.isDevice && !covered.has(r.start)) gapSeries[i] += c.v;
+      }
     }
     return arr;
   };
@@ -494,10 +503,12 @@ async function loadEnergy(hass, settings, range, mainDefs) {
     }
     return { ...d, series: ser, total: sum(ser), sensorCount: deviceSensors(d).length };
   });
+  if (fill) gapSeries.forEach((v, i) => (mainSeries[i] += v));
+  const firstMain = covered.size ? Math.min(...covered) : null;
   return {
     range,
     hasMain: mainDefs.length > 0,
-    main: { series: mainSeries, total: sum(mainSeries) },
+    main: { series: mainSeries, total: sum(mainSeries), gap: gapSeries, gapTotal: sum(gapSeries), firstMain },
     phases: mainDefs.map((m, i) => ({ label: m.label || `L${i + 1}`, entity_id: m.entity_id, total: sum(series[m.entity_id] || []) })),
     devices,
     anomalies,
@@ -1094,6 +1105,11 @@ class HaStromCard extends HTMLElement {
         meta.push(`Ø ${fmtKwh(total / elapsed)} kWh pro Tag`);
       }
       if (fee) meta.push(`inkl. ${fmtEur(fee)} Grundgebühr`);
+      if (hasMain && d.main.gapTotal > 0.0005) {
+        meta.push(d.main.firstMain && d.main.firstMain > range.start.getTime()
+          ? `vor ${new Date(d.main.firstMain).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} Uhr: Summe der Geräte (${fmtKwh(d.main.gapTotal)} kWh)`
+          : `Summe der Geräte – Gesamtzähler hat hier noch keine Daten`);
+      }
     }
 
     const phases = hasMain && d && d.phases.length > 1 ? (() => {
@@ -1314,7 +1330,7 @@ class HaStromCard extends HTMLElement {
     const rows = shown.map((x) => `<div class="tr"><span><i class="${x.rest ? "r" : ""}" style="${x.rest ? "" : `background:${esc(x.color)}`}"></i>${esc(x.name)}</span><span>${fmtKwh(x.v)} kWh</span></div>`).join("")
       + (more > 0 ? `<div class="tr more">+ ${more} weitere</div>` : "");
     tip.innerHTML = `<div class="th">${esc(this._bucketLabel(d.range, i))}</div>
-      <div class="tr tt"><span>${hasMain ? "Gesamt" : "Summe"}</span><span>${fmtKwh(total)} kWh · ${fmtEur(total * price)}</span></div>${rows}`;
+      <div class="tr tt"><span>${hasMain ? (d.main.gap?.[i] > 0.0005 ? (d.main.gap[i] >= total - 0.0005 ? "Summe Geräte" : "Gesamt (teils Geräte)") : "Gesamt") : "Summe"}</span><span>${fmtKwh(total)} kWh · ${fmtEur(total * price)}</span></div>${rows}`;
     const chart = this.shadowRoot.querySelector(".chart");
     const cr = chart.getBoundingClientRect();
     const br = col.getBoundingClientRect();
@@ -1446,7 +1462,7 @@ class HaStromCard extends HTMLElement {
 /* ------------------------------------------------------------------ */
 const DEFAULTS = {
   title: "Stromverbrauch", total_source: "meter", main_sensors: [], main_power_sensor: "",
-  price_ct: 35, base_fee_month: 0, chart_type: "bar", filter_enabled: true, max_device_kw: 3.7, max_main_kw: 15, devices: [],
+  price_ct: 35, base_fee_month: 0, chart_type: "bar", fill_gaps: true, filter_enabled: true, max_device_kw: 3.7, max_main_kw: 15, devices: [],
 };
 const newId = () => "d" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function normalizeSettings(s) {
@@ -1622,6 +1638,7 @@ class HaStromSettingsDialog extends HTMLElement {
             ${this._warn(m.entity_id)}
           </div>`).join("")}
         <button class="add" data-act="add-main">${svgIcon(P.plus, 18)} Phase / Sensor hinzufügen</button>
+        <label class="check" style="margin-top:12px"><input type="checkbox" data-path="fill_gaps" data-bool="1" ${s.fill_gaps !== false ? "checked" : ""}> Wo der Zähler (noch) keine Daten hat, z. B. vor dem Einbau, die Summe der Geräte verwenden</label>
         <div class="btnrow"><button class="btn sec sm" data-act="import-grid" ${gridIds.length ? "" : "disabled"}>${svgIcon(P.download, 16)} Zähler aus Energie-Dashboard importieren</button></div>`;
     } else if (s.total_source === "energy") {
       srcDetail = gridIds.length
@@ -2173,6 +2190,7 @@ class HaStromSettingsDialog extends HTMLElement {
       main_power_sensor: "",
       main_power_sensors: s.main_power_sensors.filter((x) => x.entity_id).map((x, i) => ({ entity_id: x.entity_id, label: x.label || `L${i + 1}`, invert: !!x.invert })),
       chart_type: s.chart_type || "bar",
+      fill_gaps: s.fill_gaps !== false,
       filter_enabled: s.filter_enabled !== false,
       max_device_kw: Number(s.max_device_kw) || 3.7,
       max_main_kw: Number(s.max_main_kw) || 15,
@@ -2474,7 +2492,8 @@ const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 
 /* Gemessenen Verbrauch zwischen beliebigen Zeitpunkten berechnen */
 async function buildConsumption(hass, settings, mainDefs, startMs, endMs) {
-  const defs = mainDefs.length ? mainDefs.map((m) => ({ ...m, isDevice: false })) : deviceSensorDefs(settings);
+  const fillGaps = mainDefs.length > 0 && settings.fill_gaps !== false;
+  const defs = mainDefs.length ? [...mainDefs.map((m) => ({ ...m, isDevice: false })), ...(fillGaps ? deviceSensorDefs(settings) : [])] : deviceSensorDefs(settings);
   const ids = [...new Set(defs.map((x) => x.entity_id))];
   const hourStart = new Date(endMs); hourStart.setMinutes(0, 0, 0);
   const cut = Math.max(startMs, Math.min(endMs, hourStart.getTime() - 3.6e6));
@@ -2484,9 +2503,12 @@ async function buildConsumption(hass, settings, mainDefs, startMs, endMs) {
   ]);
   const map = new Map();
   let dataStart = null;
+  const covered = new Set();
+  if (mainDefs.length) for (const m of mainDefs) for (const r of [...(longPart[m.entity_id] || []), ...(shortPart[m.entity_id] || [])]) covered.add(r.start);
   for (const def of defs) {
     for (const r of [...(longPart[def.entity_id] || []), ...(shortPart[def.entity_id] || [])]) {
       if (def.from !== undefined && (r.start < def.from || r.start >= def.to)) continue;
+      if (mainDefs.length && def.isDevice && covered.has(r.start)) continue; // Zähler hat Werte → Geräte nicht doppelt zählen
       const hours = Math.max(1 / 12, (r.end - r.start) / 3.6e6);
       const c = checkValue(settings, def, r.kwh, hours);
       if (c.bad) continue;

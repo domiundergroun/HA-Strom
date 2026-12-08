@@ -7,6 +7,7 @@
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck; Tage und Monate mit Pfeilen durchblättern
 - **Diagramm wählbar**: Balken (gestapelt nach Geräten), Linie oder Torte – in den Einstellungen unter „Allgemein“, jeweils mit Tooltip
 - **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
+- **Lücken des Gesamtzählers füllen**: wo der Zähler noch keine Daten hat (z. B. vor dem Einbau), wird automatisch die Summe der Geräte genommen
 - **Sensor wechseln ohne Datenverlust**: wechselt ein Gerät den Sensor, bleiben seine bisherigen Werte erhalten; ein Sensor, der vorher zu einem anderen Gerät gehörte, zählt beim neuen Gerät erst ab dem Wechsel
 - **Mehrere Sensoren je Gerät**: z. B. ein Induktionskochfeld über zwei Kanäle eines Meross-Zählers – kWh, Kosten und Live-Leistung werden zusammengezählt
 - **Symbol-Katalog**: über 60 Symbole zum Antippen; passende Symbole werden automatisch nach dem Gerätenamen gewählt (z. B. 3D-Drucker, Beamer, Weihnachtsbeleuchtung, Netzwerk, Kühlschrank …)
@@ -45,6 +46,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.13.0** – Zeiten ohne Daten vom Gesamtzähler (z. B. vor dem Einbau) werden mit der Summe der Geräte gefüllt; Hinweis im Gesamtfeld und Tooltip; abschaltbar unter Gesamtverbrauch; gilt auch für den Zählerabgleich
 - **1.12.0** – Sensor-Verlauf je Gerät: beim Sensorwechsel bleiben die bisherigen Werte des Geräts erhalten, umgehängte Sensoren zählen beim neuen Gerät erst ab dem Wechsel; Hinweise dazu in den Einstellungen
 - **1.11.1** – Fehler behoben: „Gerät hinzufügen“ und „Geräte aus Energie-Dashboard importieren“ funktionierten in v1.11.0 nicht
 - **1.11.0** – Geräte können mehrere Sensoren haben (z. B. Induktionskochfeld über 2 Kanäle), Werte werden zusammengezählt; bessere Zuordnung der Leistungssensoren bei Mehrkanal-Zählern; Symbol „Induktionskochfeld“
