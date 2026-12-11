@@ -2,7 +2,7 @@
  * HA-Strom – Stromverbrauchs-Karte für Home Assistant
  * https://github.com/domiundergroun/HA-Strom
  */
-const HA_STROM_VERSION = "1.13.0";
+const HA_STROM_VERSION = "1.14.0";
 
 const P = {
   cog: "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z",
@@ -309,9 +309,14 @@ function buildRange(period, custom, offset = 0) {
     start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 1);
     step = "day";
+  } else if (period === "week") {
+    const wd = (now.getDay() + 6) % 7; // Montag = 0
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd + offset * 7);
+    end = new Date(start); end.setDate(end.getDate() + 7);
+    step = "day";
   } else if (period === "year") {
-    start = new Date(now.getFullYear(), 0, 1);
-    end = new Date(now.getFullYear() + 1, 0, 1);
+    start = new Date(now.getFullYear() + offset, 0, 1);
+    end = new Date(now.getFullYear() + offset + 1, 0, 1);
     step = "month";
   } else {
     start = fromDateInput(custom.from) || new Date(now.getFullYear(), now.getMonth(), 1);
@@ -626,6 +631,10 @@ header { display:flex; align-items:center; gap:12px; }
   font-variant-numeric: tabular-nums; color: var(--secondary-text-color); background: rgba(127,127,127,.12); white-space:nowrap; }
 .lw.on { color: var(--primary-text-color); background: rgba(245,158,11,.16); }
 .lw.on svg { color:#f59e0b; }
+.dev.click { cursor:pointer; transition: background .15s, box-shadow .15s, transform .15s; }
+.dev.click:hover { box-shadow: inset 0 0 0 1.5px var(--divider-color, rgba(127,127,127,.35)); }
+.dev.click:active { transform: scale(.99); }
+.dev.click:focus-visible { outline:2px solid var(--primary-color, #03a9f4); outline-offset:1px; }
 .dev.rest .dicon { background: rgba(127,127,127,.18); color: var(--secondary-text-color); }
 .empty { text-align:center; padding:18px 12px; color: var(--secondary-text-color); font-size:.9rem; border:1.5px dashed var(--divider-color, #ccc); border-radius:14px; }
 .empty .btn { margin-top:10px; }
@@ -837,6 +846,7 @@ class HaStromCard extends HTMLElement {
     if (first) this._init();
     else this._updateLive();
     if (this._dialog) this._dialog.hass = hass;
+    if (this._devDialog) this._devDialog.hass = hass;
   }
 
   _restLive() {
@@ -935,6 +945,10 @@ class HaStromCard extends HTMLElement {
       const t = ev.target;
       if (t.dataset.custom) this._custom[t.dataset.custom] = t.value;
     });
+    this.shadowRoot.addEventListener("keydown", (ev) => {
+      const el = ev.target?.closest?.(".dev.click");
+      if (el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); this._openDevice(el.dataset.dev); }
+    });
     this.shadowRoot.addEventListener("mousemove", (ev) => this._onHover(ev));
     this.shadowRoot.addEventListener("mouseout", (ev) => { if (!ev.relatedTarget?.closest?.(".chart")) this._hideTip(); });
     this.shadowRoot.addEventListener("touchstart", (ev) => this._onHover(ev), { passive: true });
@@ -967,6 +981,8 @@ class HaStromCard extends HTMLElement {
       this._openSettings("values", this._data?.anomalies);
     } else if (a === "refresh") {
       this._load();
+    } else if (a === "device") {
+      this._openDevice(el.dataset.dev);
     }
   }
 
@@ -1389,7 +1405,7 @@ class HaStromCard extends HTMLElement {
       const pid = x.entity_id;
       const w = deviceLiveW(this._hass, x);
       const color = x.color || "#7c5cff";
-      return `<div class="dev">
+      return `<div class="dev click" data-action="device" data-dev="${esc(x.id || x.entity_id)}" role="button" tabindex="0" title="Details zu ${esc(x.name || x.entity_id)}">
         <div class="dicon" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(deviceIcon(x))}"></ha-icon></div>
         <div class="dmid">
           <div class="dname">${esc(x.name || x.entity_id)}</div>
@@ -1415,6 +1431,19 @@ class HaStromCard extends HTMLElement {
     }
     return `<div class="sect"><h3>Geräte</h3>${hasMain ? `<span class="hint">${fmtNum(covered, 0)} % einzeln erfasst</span>` : ""}</div>
       <div class="devs">${sorted.map(row).join("")}${rest}</div>`;
+  }
+
+  _openDevice(key) {
+    if (document.querySelector("ha-strom-device-dialog")) return;
+    const dev = (this._settings?.devices || []).find((d) => (d.id || d.entity_id) === key);
+    if (!dev) return;
+    const dlg = document.createElement("ha-strom-device-dialog");
+    dlg.hass = this._hass;
+    dlg.settings = this._settings;
+    dlg.device = dev;
+    this._devDialog = dlg;
+    dlg.onClose = () => { this._devDialog = null; };
+    document.body.appendChild(dlg);
   }
 
   _openMeter() {
@@ -2477,7 +2506,7 @@ class HaStromPopup extends HTMLElement {
     this._card = card;
     this.shadowRoot.querySelector(".backdrop").addEventListener("click", () => this._close());
     this.shadowRoot.querySelector(".x").addEventListener("click", () => this._close());
-    this._key = (e) => { if (e.key === "Escape" && !document.querySelector("ha-strom-settings-dialog")) this._close(); };
+    this._key = (e) => { if (e.key === "Escape" && !document.querySelector("ha-strom-settings-dialog, ha-strom-device-dialog, ha-strom-meter-dialog")) this._close(); };
     window.addEventListener("keydown", this._key);
   }
   disconnectedCallback() { window.removeEventListener("keydown", this._key); }
@@ -2773,6 +2802,463 @@ class HaStromMeterDialog extends HTMLElement {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Geräte-Übersicht (Klick auf ein Gerät)                             */
+/* ------------------------------------------------------------------ */
+/* Leistungsverlauf (5-Minuten-Mittelwerte) aller Leistungssensoren eines Geräts in W */
+async function loadPowerCurve(hass, ids, start, end, invert) {
+  if (!ids.length || end <= start) return [];
+  const res = await hass.callWS({
+    type: "recorder/statistics_during_period",
+    start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(),
+    period: "5minute", statistic_ids: ids, types: ["mean", "max"], units: { power: "W" },
+  });
+  const map = new Map();
+  for (const id of ids) {
+    for (const r of res?.[id] || []) {
+      const t = toMs(r.start);
+      let mean = Number(r.mean) || 0, max = r.max != null ? Number(r.max) : mean;
+      if (invert) { mean = Math.abs(mean); max = Math.abs(max); }
+      const cur = map.get(t) || { t, w: 0, max: 0, n: 0 };
+      cur.w += mean; cur.max += max; cur.n++;
+      map.set(t, cur);
+    }
+  }
+  // nur Zeitpunkte, an denen alle Sensoren Werte haben
+  return [...map.values()].filter((x) => x.n === ids.length).sort((a, b) => a.t - b.t);
+}
+/* Leistungssensoren eines Geräts (eigener Leistungssensor, sonst passend gesucht) */
+function devicePowerIds(hass, d) {
+  const ids = [];
+  for (const sn of deviceSensors(d)) {
+    const id = sensorKind(hass, sn.entity_id) === "power" ? sn.entity_id : sn.power_entity || findPowerSensor(hass, sn.entity_id);
+    if (!id) return [];
+    ids.push(id);
+  }
+  return [...new Set(ids)];
+}
+
+const DEVICE_CSS = `
+.dlg { width:min(760px, 100vw); }
+.dh .badge { width:42px; height:42px; border-radius:13px; }
+.dh .ht { flex:1; min-width:0; }
+.dh h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dh .hs { font-size:.78rem; color: var(--secondary-text-color); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.live { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:.82rem; font-weight:700; flex:none;
+  font-variant-numeric: tabular-nums; background: rgba(127,127,127,.14); color: var(--secondary-text-color); }
+.live.on { background: rgba(245,158,11,.16); color: var(--primary-text-color); }
+.live .dot { width:7px; height:7px; border-radius:50%; background: rgba(127,127,127,.6); }
+.live.on .dot { background:#4ade80; animation: pulse 2s infinite; }
+@keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)} 70%{box-shadow:0 0 0 7px rgba(74,222,128,0)} 100%{box-shadow:0 0 0 0 rgba(74,222,128,0)} }
+.body { gap:12px; padding:14px 16px 20px; }
+.tabs { display:grid; grid-template-columns: repeat(4, 1fr) 52px; gap:4px; padding:4px; border-radius:14px; background: var(--hs-surface); flex:none; }
+.tab { border:none; background:transparent; color: var(--secondary-text-color); font: inherit; font-size:.86rem; font-weight:600; padding:8px 4px;
+  border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.tab.active { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.mnav { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px; border-radius:14px; background: var(--hs-surface); flex:none; }
+.mbtn { width:40px; height:36px; border:none; border-radius:10px; cursor:pointer; display:grid; place-items:center; background: var(--card-background-color, #fff);
+  color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.mbtn:disabled { opacity:.35; cursor:default; box-shadow:none; background:transparent; }
+.mname { font-size:1rem; display:flex; align-items:center; gap:8px; text-align:center; }
+.mname b { font-weight:700; }
+.mnow { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 7px; border-radius:999px; background: rgba(245,158,11,.16); }
+.custom { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; flex:none; }
+.custom label { display:flex; flex-direction:column; font-size:.75rem; color: var(--secondary-text-color); gap:3px; flex:1; min-width:130px; font-weight:600; }
+.stats { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; flex:none; }
+@media (max-width: 560px) { .stats { grid-template-columns: 1fr 1fr; } }
+.stat { border-radius:14px; padding:11px 12px; background: var(--hs-surface); min-width:0; }
+.stat .l { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color: var(--secondary-text-color); }
+.stat .v { font-size:1.35rem; font-weight:750; margin-top:3px; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.stat .v small { font-size:.8rem; font-weight:600; color: var(--secondary-text-color); margin-left:3px; }
+.stat .s { font-size:.74rem; color: var(--secondary-text-color); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.up { color: var(--error-color, #ef4444); } .down { color: #16a34a; }
+.chartbox { position:relative; border-radius:16px; padding:14px 14px 8px; background: var(--hs-surface); flex:none; }
+.chartbox h3 { margin:0 0 10px; font-size:.92rem; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.legend { margin-left:auto; display:flex; gap:12px; font-size:.72rem; font-weight:500; color: var(--secondary-text-color); }
+.legend span { display:inline-flex; align-items:center; gap:5px; }
+.legend i { width:10px; height:10px; border-radius:3px; display:inline-block; }
+.legend i.ln { height:3px; border-radius:2px; background:#f59e0b; }
+.chart { position:relative; }
+.chart svg { display:block; width:100%; overflow:visible; }
+.chart .ax { fill: var(--secondary-text-color, #888); }
+.chart .gl { stroke: var(--divider-color, rgba(127,127,127,.3)); }
+.chart .ph { fill: var(--secondary-text-color, #888); }
+.chart .col { cursor:pointer; }
+.chart .col:hover .bg, .chart .col.hl .bg { fill: rgba(127,127,127,.12); }
+.tip { position:absolute; pointer-events:none; background: var(--card-background-color, #fff); color: var(--primary-text-color, #111);
+  border:1px solid var(--divider-color, rgba(127,127,127,.3)); border-radius:12px; padding:9px 12px; font-size:.82rem; line-height:1.4;
+  min-width:160px; white-space:nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.22); z-index:3; display:none; }
+.tip .th { font-weight:700; margin-bottom:3px; }
+.tip .tr { display:flex; justify-content:space-between; gap:14px; font-variant-numeric: tabular-nums; }
+.tip .tr span:first-child { color: var(--secondary-text-color); }
+.hint { font-size:.75rem; color: var(--secondary-text-color); margin-top:6px; line-height:1.4; }
+.sens { border-radius:16px; padding:12px 14px; background: var(--hs-surface); flex:none; }
+.sens h3 { margin:0 0 6px; font-size:.88rem; }
+.srow { display:flex; align-items:center; gap:8px; font-size:.8rem; padding:4px 0; color: var(--primary-text-color); }
+.srow span { color: var(--secondary-text-color); margin-left:auto; text-align:right; font-variant-numeric: tabular-nums; }
+.srow code { font-size:.74rem; color: var(--secondary-text-color); }
+.loadbar { height:3px; border-radius:3px; overflow:hidden; background: rgba(127,127,127,.15); position:relative; flex:none; }
+.loadbar::after { content:""; position:absolute; inset:0; width:35%; background: var(--primary-color, #03a9f4); animation: slide 1s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+`;
+
+class HaStromDeviceDialog extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._period = "day";
+    this._offset = 0;
+    const now = new Date();
+    this._custom = { from: toDateInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)), to: toDateInput(now) };
+    this._data = null;
+    this._loading = true;
+  }
+  set hass(h) {
+    this._hass = h;
+    const el = this.shadowRoot?.querySelector("[data-live]");
+    if (el && this.device) {
+      const w = deviceLiveW(h, this.device);
+      if (w !== null) { el.querySelector("b").textContent = fmtW(w); el.classList.toggle("on", w >= 2); }
+    }
+  }
+  get hass() { return this._hass; }
+
+  connectedCallback() {
+    const ha = document.querySelector("home-assistant");
+    if (ha) {
+      const cs = getComputedStyle(ha);
+      for (const v of ["--card-background-color", "--primary-text-color", "--secondary-text-color", "--secondary-background-color",
+        "--divider-color", "--primary-color", "--error-color", "--warning-color", "--paper-font-body1_-_font-family"]) {
+        const val = cs.getPropertyValue(v);
+        if (val) this.style.setProperty(v, val.trim());
+      }
+    }
+    this.shadowRoot.addEventListener("click", (e) => this._onClick(e));
+    this.shadowRoot.addEventListener("change", (e) => { const k = e.target?.dataset?.custom; if (k) this._custom[k] = e.target.value; });
+    this.shadowRoot.addEventListener("mousemove", (e) => this._onHover(e));
+    this.shadowRoot.addEventListener("touchstart", (e) => this._onHover(e), { passive: true });
+    this.shadowRoot.addEventListener("mouseout", (e) => { if (!e.relatedTarget?.closest?.(".chart")) this._hideTip(); });
+    this._key = (e) => { if (e.key === "Escape") this._close(); };
+    window.addEventListener("keydown", this._key);
+    this._render();
+    this._load();
+  }
+  disconnectedCallback() { window.removeEventListener("keydown", this._key); this._ro?.disconnect(); }
+  _close() { this.remove(); this.onClose && this.onClose(); }
+
+  _range(offset = this._offset) {
+    if (this._period !== "custom") return buildRange(this._period, this._custom, offset);
+    const r = buildRange("custom", this._custom, 0);
+    if (!offset) return r;
+    // Vergleichszeitraum gleicher Länge direkt davor
+    const len = r.end - r.start;
+    const from = new Date(r.start.getTime() - len), to = new Date(r.start.getTime() - 864e5);
+    return buildRange("custom", { from: toDateInput(from), to: toDateInput(to) }, 0);
+  }
+
+  async _load() {
+    const hass = this._hass, dev = this.device;
+    const settings = { ...this.settings, devices: [dev] };
+    const range = this._range();
+    const prev = this._range(this._period === "custom" ? 1 : this._offset - 1);
+    this._loading = true;
+    this._render();
+    const token = (this._token = Symbol());
+    try {
+      const pids = devicePowerIds(hass, dev);
+      const [cur, before, curve] = await Promise.all([
+        loadEnergy(hass, settings, range, []),
+        loadEnergy(hass, settings, prev, []).catch(() => null),
+        range.step === "hour" && pids.length ? loadPowerCurve(hass, pids, range.start.getTime(), Math.min(range.end.getTime(), Date.now()), dev.invert).catch(() => []) : Promise.resolve([]),
+      ]);
+      if (token !== this._token) return;
+      const now = Date.now();
+      const running = range.start.getTime() <= now && range.end.getTime() > now;
+      const elapsed = now - range.start.getTime();
+      let prevTotal = null;
+      if (before) {
+        const d = before.devices[0];
+        prevTotal = running
+          ? d.series.reduce((a, v, i) => a + (before.range.buckets[i].start < before.range.start.getTime() + elapsed ? v : 0), 0)
+          : d.total;
+      }
+      this._data = { range, dev: cur.devices[0], prevTotal, prevRange: prev, running, curve, anomalies: cur.anomalies.length, loadedAt: now };
+      this._error = null;
+    } catch (e) {
+      if (token !== this._token) return;
+      this._error = e?.message || String(e);
+    }
+    this._loading = false;
+    this._render();
+  }
+
+  _navLabel() {
+    const r = this._range();
+    const s = r.start, now = new Date();
+    const yr = (d) => d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : "";
+    if (this._period === "day") {
+      const tag = this._offset === 0 ? "heute" : this._offset === -1 ? "gestern" : "";
+      return { html: `<b>${s.toLocaleDateString("de-DE", { weekday: "long" })}</b> ${s.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}${yr(s)}`, tag };
+    }
+    if (this._period === "week") {
+      const e = new Date(r.end.getTime() - 1);
+      const kw = isoWeek(s);
+      return { html: `<b>KW ${kw}</b> ${s.toLocaleDateString("de-DE", { day: "numeric", month: "short" })} – ${e.toLocaleDateString("de-DE", { day: "numeric", month: "short" })}${yr(e)}`, tag: this._offset === 0 ? "aktuell" : this._offset === -1 ? "letzte" : "" };
+    }
+    if (this._period === "month") return { html: `<b>${MONTHS_LONG[s.getMonth()]}</b> ${s.getFullYear()}`, tag: this._offset === 0 ? "aktuell" : "" };
+    if (this._period === "year") return { html: `<b>${s.getFullYear()}</b>`, tag: this._offset === 0 ? "aktuell" : "" };
+    return { html: "", tag: "" };
+  }
+
+  _compareWord() {
+    return { day: "Vortag", week: "Vorwoche", month: "Vormonat", year: "Vorjahr", custom: "Zeitraum davor" }[this._period];
+  }
+
+  _render() {
+    const dev = this.device || {};
+    const color = dev.color || "#7c5cff";
+    const name = dev.name || friendly(this._hass, dev.entity_id);
+    const price = (Number(this.settings?.price_ct) || 0) / 100;
+    const d = this._data;
+    const live = deviceLiveW(this._hass, dev);
+    const sensors = deviceSensors(dev);
+
+    const tabs = [["day", "Tag"], ["week", "Woche"], ["month", "Monat"], ["year", "Jahr"], ["custom", svgIcon(P.cal, 19)]]
+      .map(([k, l]) => `<button class="tab ${this._period === k ? "active" : ""}" data-act="period" data-period="${k}" ${k === "custom" ? `title="Zeitraum wählen" aria-label="Zeitraum wählen"` : ""}>${l}</button>`).join("");
+    let nav = "";
+    if (this._period === "custom") {
+      nav = `<div class="custom">
+        <label>Von<input type="date" data-custom="from" value="${this._custom.from}" max="${toDateInput(new Date())}"></label>
+        <label>Bis<input type="date" data-custom="to" value="${this._custom.to}" max="${toDateInput(new Date())}"></label>
+        <button class="btn prim" data-act="apply">Anzeigen</button></div>`;
+    } else {
+      const nl = this._navLabel();
+      nav = `<div class="mnav">
+        <button class="mbtn" data-act="prev" title="Zurück">${svgIcon(P.chevronLeft, 22)}</button>
+        <div class="mname">${nl.html}${nl.tag ? `<span class="mnow">${nl.tag}</span>` : ""}</div>
+        <button class="mbtn" data-act="next" title="Weiter" ${this._offset >= 0 ? "disabled" : ""}>${svgIcon(P.chevronRight, 22)}</button></div>`;
+    }
+
+    let stats = "", chart = "", hint = "";
+    if (d) {
+      const x = d.dev, r = d.range;
+      const total = x.total;
+      // Spitze
+      let mi = -1, mv = 0;
+      x.series.forEach((v, i) => { if (v > mv) { mv = v; mi = i; } });
+      let peakV = "–", peakS = "noch kein Verbrauch";
+      if (mi >= 0) {
+        const bd = new Date(r.buckets[mi].start);
+        peakV = `${fmtKwh(mv)}<small>kWh</small>`;
+        peakS = r.step === "hour" ? `${pad(bd.getHours())}–${pad((bd.getHours() + 1) % 24)} Uhr` : r.step === "day" ? bd.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" }) : `${MONTHS_LONG[bd.getMonth()]} ${bd.getFullYear()}`;
+      }
+      const maxW = d.curve.length ? Math.max(...d.curve.map((c) => c.max)) : null;
+      if (maxW !== null && maxW > 0 && r.step === "hour") {
+        const at = d.curve.find((c) => c.max === maxW);
+        peakV = fmtW(maxW).replace(/ (k?W)$/, "<small>$1</small>");
+        peakS = `höchster Wert um ${new Date(at.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+      }
+      // Durchschnitt
+      const elapsedH = Math.max(1 / 60, (Math.min(Date.now(), r.end.getTime()) - r.start.getTime()) / 3.6e6);
+      const avgW = (total / elapsedH) * 1000;
+      const avgS = r.step === "hour" ? `Ø ${fmtW(avgW)} Leistung` : `Ø ${fmtKwh(total / Math.max(1, elapsedH / 24))} kWh pro Tag`;
+      // Vergleich
+      let cmpV = "–", cmpS = `kein Wert für ${this._compareWord()}`;
+      if (d.prevTotal !== null && d.prevTotal > 0.0005) {
+        const diff = total - d.prevTotal;
+        const pct = (diff / d.prevTotal) * 100;
+        cmpV = `<span class="${diff > 0.0005 ? "up" : diff < -0.0005 ? "down" : ""}">${diff >= 0 ? "+" : "−"}${fmtNum(Math.abs(pct), Math.abs(pct) < 10 ? 1 : 0)}<small>%</small></span>`;
+        cmpS = `${this._compareWord()}: ${fmtKwh(d.prevTotal)} kWh`;
+      } else if (d.prevTotal !== null) cmpS = `${this._compareWord()}: kein Verbrauch`;
+      stats = `<div class="stats">
+        <div class="stat"><div class="l">Verbrauch</div><div class="v">${fmtKwh(total)}<small>kWh</small></div><div class="s">${esc(avgS)}</div></div>
+        <div class="stat"><div class="l">Kosten</div><div class="v">${fmtEur(total * price)}</div><div class="s">${fmtNum(Number(this.settings?.price_ct) || 0, 2)} ct/kWh</div></div>
+        <div class="stat"><div class="l">Spitze</div><div class="v">${peakV}</div><div class="s">${esc(peakS)}</div></div>
+        <div class="stat" title="${d?.running ? `Verglichen bis zum gleichen Zeitpunkt (${esc(this._compareWord())})` : ""}"><div class="l">Vergleich</div><div class="v">${cmpV}</div><div class="s">${esc(cmpS)}</div></div>
+      </div>`;
+      const title = r.step === "hour" ? "Tagesverlauf" : r.step === "day" ? "Verlauf pro Tag" : "Verlauf pro Monat";
+      const unitWord = r.step === "hour" ? "kWh je Stunde" : r.step === "day" ? "kWh je Tag" : "kWh je Monat";
+      chart = `<div class="chartbox"><h3>${svgIcon(P.chartBar, 18)}${title}
+          <span class="legend"><span><i style="background:${esc(color)}"></i>${unitWord}</span>${d.curve.length ? `<span><i class="ln"></i>Leistung</span>` : ""}</span></h3>
+        <div class="chart"><svg viewBox="0 0 300 200"></svg><div class="tip"></div></div>
+        ${r.step === "hour" && !d.curve.length ? `<div class="hint">${devicePowerIds(this._hass, dev).length ? "Für diesen Tag gibt es keine 5-Minuten-Leistungswerte mehr (Home Assistant hebt sie standardmäßig ca. 10 Tage auf)." : "Tipp: Mit einem Leistungssensor (W) in den Einstellungen siehst du hier zusätzlich die Leistungskurve."}</div>` : ""}
+        ${d.anomalies ? `<div class="hint">${d.anomalies} unplausible${d.anomalies === 1 ? "r" : ""} Messwert${d.anomalies === 1 ? "" : "e"} ignoriert.</div>` : ""}</div>`;
+    }
+    const log = deviceLog(dev).filter((e) => e.until);
+    const sens = `<div class="sens"><h3>Sensoren</h3>
+      ${sensors.map((sn, i) => {
+        const pid = sensorKind(this._hass, sn.entity_id) === "power" ? "" : sn.power_entity || findPowerSensor(this._hass, sn.entity_id);
+        const w = livePowerW(this._hass, sensorKind(this._hass, sn.entity_id) === "power" ? sn.entity_id : pid);
+        return `<div class="srow">${svgIcon(P.flash, 15)}<div>${esc(friendly(this._hass, sn.entity_id))}<br><code>${esc(sn.entity_id)}${pid ? ` · ${esc(pid)}` : ""}</code></div><span>${w !== null ? fmtW(dev.invert ? Math.abs(w) : w) : ""}</span></div>`;
+      }).join("")}
+      ${log.map((e) => `<div class="srow" style="opacity:.75">${svgIcon(P.refresh, 15)}<div>Früher: ${esc(friendly(this._hass, e.entity_id))}<br><code>${esc(e.entity_id)}</code></div><span>bis ${new Date(e.to).toLocaleDateString("de-DE")}</span></div>`).join("")}</div>`;
+
+    const scroll = this.shadowRoot.querySelector(".body")?.scrollTop || 0;
+    this.shadowRoot.innerHTML = `<style>${DIALOG_CSS}${DEVICE_CSS}</style>
+      <div class="backdrop" data-act="close"></div>
+      <div class="dlg" role="dialog" aria-label="${esc(name)}">
+        <div class="dh"><div class="badge" style="background:${esc(color)}22;color:${esc(color)}"><ha-icon icon="${esc(deviceIcon(dev))}"></ha-icon></div>
+          <div class="ht"><h2>${esc(name)}</h2><div class="hs">${sensors.length > 1 ? `${sensors.length} Sensoren zusammengefasst` : esc(friendly(this._hass, dev.entity_id))}</div></div>
+          ${live !== null ? `<span class="live ${live >= 2 ? "on" : ""}" data-live><span class="dot"></span><b>${fmtW(live)}</b></span>` : ""}
+          <button class="iconbtn" data-act="close" title="Schließen">${svgIcon(P.close)}</button></div>
+        <div class="body">
+          <div class="tabs">${tabs}</div>${nav}
+          ${this._loading ? `<div class="loadbar"></div>` : ""}
+          ${this._error ? `<div class="note bad">Fehler beim Laden: ${esc(this._error)}</div>` : ""}
+          ${stats}${chart}${sens}
+        </div>
+      </div>`;
+    const body = this.shadowRoot.querySelector(".body");
+    if (body) body.scrollTop = scroll;
+    this._drawChart();
+    if (!this._ro) {
+      this._ro = new ResizeObserver(() => {
+        const w = Math.round(this.shadowRoot.querySelector(".chart")?.clientWidth || 0);
+        if (w && Math.abs(w - (this._chartW || 0)) > 6) this._drawChart();
+      });
+    }
+    this._ro.disconnect();
+    const ch = this.shadowRoot.querySelector(".chart");
+    if (ch) this._ro.observe(ch);
+  }
+
+  _drawChart() {
+    const box = this.shadowRoot.querySelector(".chart");
+    const d = this._data;
+    if (!box || !d) return;
+    const W = Math.max(260, Math.round(box.clientWidth) || 600);
+    this._chartW = W;
+    const H = W < 460 ? 190 : 240, top = 10, bottom = 20, left = d.curve.length ? 44 : 0, right = 54;
+    const ch = H - top - bottom;
+    const r = d.range, n = r.buckets.length;
+    const series = d.dev.series;
+    const color = this.device.color || "#7c5cff";
+    const max = Math.max(...series, 0.001);
+    const plotW = W - left - right;
+    const slot = plotW / n;
+    const bw = Math.max(2, Math.min(slot * 0.66, 34));
+    const now = Date.now();
+    let out = "";
+    // Raster + Achsen
+    const maxW = d.curve.length ? Math.max(...d.curve.map((c) => c.w), 1) : 0;
+    [0.5, 1].forEach((f) => {
+      const y = top + ch - ch * f;
+      out += `<line x1="${left}" x2="${left + plotW}" y1="${y}" y2="${y}" class="gl" stroke-dasharray="3 4"/>
+        <text x="${W}" y="${y + 3.5}" text-anchor="end" font-size="10" class="ax">${fmtKwh(max * f)} kWh</text>`;
+      if (maxW) out += `<text x="0" y="${y + 3.5}" font-size="10" class="ax" fill="#f59e0b" style="fill:#d98a0b">${fmtW(maxW * f)}</text>`;
+    });
+    out += `<line x1="${left}" x2="${left + plotW}" y1="${top + ch}" y2="${top + ch}" class="gl"/>`;
+    // Balken
+    series.forEach((v, i) => {
+      const b = r.buckets[i];
+      const x = left + i * slot + (slot - bw) / 2;
+      const future = b.start > now;
+      const h = (v / max) * ch;
+      out += `<g class="col" data-i="${i}"><rect class="bg" x="${left + i * slot}" y="0" width="${slot}" height="${H - bottom}" fill="transparent" rx="5"/>`;
+      if (future || v <= 0.0005) out += `<rect x="${x}" y="${top + ch - 3}" width="${bw}" height="3" rx="1.5" class="ph" style="fill-opacity:${future ? ".12" : ".25"}"/>`;
+      else out += `<path d="${roundedTop(x, top + ch - h, bw, h, Math.min(4, bw / 2))}" fill="${esc(color)}" fill-opacity="${d.curve.length ? ".55" : ".85"}"/>`;
+      out += `</g>`;
+    });
+    // Leistungskurve
+    if (d.curve.length) {
+      const t0 = r.start.getTime(), span = r.end.getTime() - t0;
+      const px = (t) => left + ((t + 150000 - t0) / span) * plotW; // Mitte des 5-Minuten-Fensters
+      const py = (w) => top + ch - (Math.max(0, w) / maxW) * ch;
+      const pts = d.curve.map((c) => `${px(c.t).toFixed(1)},${py(c.w).toFixed(1)}`);
+      const base = (top + ch).toFixed(1);
+      out += `<defs><linearGradient id="dvA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".25"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs>
+        <path d="M${px(d.curve[0].t).toFixed(1)},${base} L${pts.join(" L")} L${px(d.curve[d.curve.length - 1].t).toFixed(1)},${base} Z" fill="url(#dvA)" pointer-events="none"/>
+        <path d="M${pts.join(" L")}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+    }
+    // Beschriftung
+    const lab = (i, t) => `<text x="${left + i * slot + slot / 2}" y="${H - 4}" text-anchor="middle" font-size="11" class="ax">${t}</text>`;
+    r.buckets.forEach((b, i) => {
+      const dt = new Date(b.start);
+      if (r.step === "hour") { if (dt.getHours() % 3 === 0) out += lab(i, `${dt.getHours()}`); }
+      else if (r.step === "day") {
+        if (n <= 7) out += lab(i, dt.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", ""));
+        else { const every = n > 45 ? 14 : n > 20 ? 5 : n > 10 ? 2 : 1; if (n <= 31 ? (dt.getDate() === 1 || dt.getDate() % every === 0) && dt.getDate() <= 30 : i % every === 0) out += lab(i, n <= 31 ? `${dt.getDate()}` : `${dt.getDate()}.${dt.getMonth() + 1}.`); }
+      } else out += lab(i, n <= 12 ? MONTHS_SHORT[dt.getMonth()].slice(0, n <= 6 ? 3 : 1) : (i % 3 === 0 ? `${MONTHS_SHORT[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}` : ""));
+    });
+    const svg = box.querySelector("svg");
+    svg.outerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px">${out}</svg>`;
+  }
+
+  _onHover(ev) {
+    const col = ev.target?.closest?.(".col");
+    const tip = this.shadowRoot.querySelector(".tip");
+    const d = this._data;
+    if (!col || !tip || !d) return this._hideTip();
+    const i = Number(col.dataset.i);
+    const r = d.range, b = r.buckets[i];
+    const v = d.dev.series[i];
+    const price = (Number(this.settings?.price_ct) || 0) / 100;
+    const dt = new Date(b.start);
+    const label = r.step === "hour" ? `${dt.toLocaleDateString("de-DE", { day: "numeric", month: "short" })} · ${pad(dt.getHours())}:00–${pad((dt.getHours() + 1) % 24)}:00 Uhr`
+      : r.step === "day" ? dt.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) : `${MONTHS_LONG[dt.getMonth()]} ${dt.getFullYear()}`;
+    let rows = `<div class="tr"><span>Verbrauch</span><b>${fmtKwh(v)} kWh</b></div><div class="tr"><span>Kosten</span><span>${fmtEur(v * price)}</span></div>`;
+    const pts = d.curve.filter((c) => c.t >= b.start && c.t < b.end);
+    if (pts.length) {
+      rows += `<div class="tr"><span>Ø Leistung</span><span>${fmtW(pts.reduce((a, c) => a + c.w, 0) / pts.length)}</span></div>
+        <div class="tr"><span>Höchstwert</span><span>${fmtW(Math.max(...pts.map((c) => c.max)))}</span></div>`;
+    } else if (r.step === "hour" && b.start <= Date.now()) {
+      const hrs = Math.max(1 / 60, (Math.min(b.end, Date.now()) - b.start) / 3.6e6);
+      rows += `<div class="tr"><span>Ø Leistung</span><span>${fmtW((v / hrs) * 1000)}</span></div>`;
+    }
+    const sum = d.dev.total;
+    if (sum > 0) rows += `<div class="tr"><span>Anteil</span><span>${fmtNum((v / sum) * 100, 1)} %</span></div>`;
+    tip.innerHTML = `<div class="th">${esc(label)}</div>${rows}`;
+    this.shadowRoot.querySelectorAll(".col.hl").forEach((e) => e.classList.remove("hl"));
+    col.classList.add("hl");
+    const chart = this.shadowRoot.querySelector(".chart");
+    const cr = chart.getBoundingClientRect(), br = col.getBoundingClientRect();
+    tip.style.display = "block";
+    const tw = tip.offsetWidth;
+    let lft = br.right - cr.left + 8;
+    if (lft + tw > cr.width) lft = br.left - cr.left - tw - 8;
+    tip.style.left = `${Math.max(0, Math.min(cr.width - tw, lft))}px`;
+    tip.style.top = `0px`;
+  }
+  _hideTip() {
+    const tip = this.shadowRoot?.querySelector(".tip");
+    if (tip) tip.style.display = "none";
+    this.shadowRoot?.querySelectorAll(".col.hl").forEach((e) => e.classList.remove("hl"));
+  }
+
+  _onClick(e) {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const a = el.dataset.act;
+    if (a === "close") return this._close();
+    if (a === "period") {
+      if (el.dataset.period === this._period) return;
+      this._period = el.dataset.period;
+      this._offset = 0;
+      this._data = null;
+      if (this._period === "custom") { this._render(); return; }
+      return this._load();
+    }
+    if (a === "prev" || a === "next") {
+      this._offset = Math.min(0, this._offset + (a === "next" ? 1 : -1));
+      this._data = null;
+      return this._load();
+    }
+    if (a === "apply") { this._data = null; return this._load(); }
+  }
+}
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+}
+function roundedTop(x, y, w, h, r) {
+  r = Math.min(r, h);
+  return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h} Z`;
+}
+
 if (!customElements.get("ha-strom-settings-dialog")) customElements.define("ha-strom-settings-dialog", HaStromSettingsDialog);
 if (!customElements.get("ha-strom-card")) {
   customElements.define("ha-strom-card", HaStromCard);
@@ -2811,3 +3297,4 @@ if (!customElements.get("ha-strom-mini-wide-card")) {
   });
 }
 if (!customElements.get("ha-strom-meter-dialog")) customElements.define("ha-strom-meter-dialog", HaStromMeterDialog);
+if (!customElements.get("ha-strom-device-dialog")) customElements.define("ha-strom-device-dialog", HaStromDeviceDialog);

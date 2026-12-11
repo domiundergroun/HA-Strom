@@ -7,6 +7,7 @@
 - **Heute / Monat / Jahr / eigener Zeitraum** per Tastendruck; Tage und Monate mit Pfeilen durchblättern
 - **Diagramm wählbar**: Balken (gestapelt nach Geräten), Linie oder Torte – in den Einstellungen unter „Allgemein“, jeweils mit Tooltip
 - **Live-Verbrauch** pro Gerät und für die Wohnung (W), aktualisiert sich sofort. Der passende Leistungssensor wird automatisch gefunden (z. B. Tasmota „ENERGY Total“ → „ENERGY Power“, Shelly), kann aber auch von Hand gewählt werden
+- **Geräte-Übersicht**: Gerät antippen öffnet ein eigenes Fenster mit Tagesverlauf (kWh je Stunde + Leistungskurve), Verbrauch, Kosten, Spitze und Vergleich zum Vortag; oben Tag / Woche / Monat / Jahr / eigener Zeitraum mit Pfeilen zum Blättern
 - **Lücken des Gesamtzählers füllen**: wo der Zähler noch keine Daten hat (z. B. vor dem Einbau), wird automatisch die Summe der Geräte genommen
 - **Sensor wechseln ohne Datenverlust**: wechselt ein Gerät den Sensor, bleiben seine bisherigen Werte erhalten; ein Sensor, der vorher zu einem anderen Gerät gehörte, zählt beim neuen Gerät erst ab dem Wechsel
 - **Mehrere Sensoren je Gerät**: z. B. ein Induktionskochfeld über zwei Kanäle eines Meross-Zählers – kWh, Kosten und Live-Leistung werden zusammengezählt
@@ -46,6 +47,7 @@ Danach:
 > Speichern der Einstellungen, Backups und das Ändern von Messwerten sind Administratoren vorbehalten. Geänderte Messwerte werden direkt in der Statistik-Datenbank angepasst (wie unter Entwicklerwerkzeuge → Statistiken).
 
 ## Changelog
+- **1.14.0** – Geräte-Übersicht: Klick auf ein Gerät öffnet ein Fenster mit Tagesverlauf (Balken je Stunde, Leistungskurve aus 5-Minuten-Werten), Kennzahlen (Verbrauch, Kosten, Spitze, Vergleich zum Vortag/Vorwoche/Vormonat/Vorjahr) und Zeitraumwahl Tag/Woche/Monat/Jahr/eigener Zeitraum
 - **1.13.0** – Zeiten ohne Daten vom Gesamtzähler (z. B. vor dem Einbau) werden mit der Summe der Geräte gefüllt; Hinweis im Gesamtfeld und Tooltip; abschaltbar unter Gesamtverbrauch; gilt auch für den Zählerabgleich
 - **1.12.0** – Sensor-Verlauf je Gerät: beim Sensorwechsel bleiben die bisherigen Werte des Geräts erhalten, umgehängte Sensoren zählen beim neuen Gerät erst ab dem Wechsel; Hinweise dazu in den Einstellungen
 - **1.11.1** – Fehler behoben: „Gerät hinzufügen“ und „Geräte aus Energie-Dashboard importieren“ funktionierten in v1.11.0 nicht
