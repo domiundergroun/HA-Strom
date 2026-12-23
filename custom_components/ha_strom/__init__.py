@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import copy
 import io
-import uuid
 import json
 import logging
+import math
+import re
+import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -15,34 +17,37 @@ import voluptuous as vol
 
 from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .http_api import HaStromBackupView
-
 from .backup import DEFAULT_BACKUP, BackupError, BackupManager, clean_backup_config, public_backup, test_connection
 from .const import (
     BACKUP_STORAGE_KEY,
-    METER_STORAGE_KEY,
     CARD_FILENAME,
     DEFAULT_SETTINGS,
     DOMAIN,
     EVENT_SETTINGS_UPDATED,
+    METER_STORAGE_KEY,
     STORAGE_KEY,
     STORAGE_VERSION,
     URL_BASE,
     VERSION,
 )
+from .http_api import HaStromBackupView
 
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_URL = f"{URL_BASE}/{CARD_FILENAME}?v={VERSION}"
+
+MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 DEVICE_SCHEMA = vol.Schema(
     {
@@ -111,6 +116,41 @@ SETTINGS_SCHEMA = vol.Schema(
 )
 
 
+def clean_meter(raw: Any) -> dict[str, Any]:
+    """Zählerstände prüfen: Unbrauchbare Einträge weglassen, statt später daran zu scheitern."""
+    readings: list[dict[str, Any]] = []
+    monthly: dict[str, dict[str, Any]] = {}
+    if not isinstance(raw, dict):
+        return {"readings": [], "monthly": []}
+    for item in raw.get("readings") or []:
+        try:
+            parsed = dt_util.parse_datetime(str(item["ts"]))
+            value = float(item["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if parsed is None or not math.isfinite(value):
+            continue
+        readings.append(
+            {
+                "id": str(item.get("id") or uuid.uuid4().hex),
+                "ts": dt_util.as_utc(parsed).isoformat(),
+                "value": value,
+                "note": str(item.get("note") or ""),
+                "created": str(item.get("created") or ""),
+            }
+        )
+    for item in raw.get("monthly") or []:
+        try:
+            month = str(item["month"])
+            value = float(item["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if MONTH_RE.match(month) and math.isfinite(value):
+            monthly[month] = {"month": month, "value": value, "saved": str(item.get("saved") or "")}
+    readings.sort(key=lambda r: r["ts"])
+    return {"readings": readings, "monthly": [monthly[k] for k in sorted(monthly)]}
+
+
 class StromData:
     """Hält Einstellungen und Backup-Konfiguration und speichert sie dauerhaft."""
 
@@ -130,12 +170,7 @@ class StromData:
                 self.settings = SETTINGS_SCHEMA(stored)
             except vol.Invalid as err:
                 _LOGGER.warning("Gespeicherte Einstellungen ungültig, nutze Standard: %s", err)
-        meter = await self._meter_store.async_load()
-        if isinstance(meter, dict):
-            self.meter = {
-                "readings": [r for r in meter.get("readings", []) if isinstance(r, dict)],
-                "monthly": [m for m in meter.get("monthly", []) if isinstance(m, dict)],
-            }
+        self.meter = clean_meter(await self._meter_store.async_load())
         backup = await self._backup_store.async_load()
         if isinstance(backup, dict):
             self.backup = {**copy.deepcopy(DEFAULT_BACKUP), **{k: v for k, v in backup.items() if k in DEFAULT_BACKUP}}
@@ -236,14 +271,8 @@ class StromData:
             settings = await self.async_save(data["settings"])
         except vol.Invalid as err:
             raise ValueError(f"Die Sicherung enthält ungültige Einstellungen: {err}") from err
-        meter = data.get("meter")
-        if isinstance(meter, dict):
-            self.meter = {
-                "readings": [r for r in meter.get("readings", []) if isinstance(r, dict) and "ts" in r and "value" in r],
-                "monthly": [m for m in meter.get("monthly", []) if isinstance(m, dict) and "month" in m and "value" in m],
-            }
-            for r in self.meter["readings"]:
-                r.setdefault("id", uuid.uuid4().hex)
+        if isinstance(data.get("meter"), dict):
+            self.meter = clean_meter(data["meter"])
             await self._save_meter()
         return {
             "settings": settings,
@@ -266,7 +295,7 @@ class StromData:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Websocket-Befehle registrieren (einmalig)."""
     for cmd in (
-        ws_get_settings, ws_save_settings, ws_backup_get, ws_backup_save, ws_backup_test, ws_backup_run,
+        ws_get_settings, ws_subscribe_settings, ws_save_settings, ws_rows, ws_backup_get, ws_backup_save, ws_backup_test, ws_backup_run,
         ws_meter_get, ws_meter_add, ws_meter_delete, ws_meter_monthly,
     ):
         websocket_api.async_register_command(hass, cmd)
@@ -285,7 +314,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Statische Pfade lassen sich nicht wieder abmelden → nur einmal registrieren.
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(URL_BASE, str(Path(__file__).parent / "frontend"), cache_headers=False)]
+            # Die Adresse der Karte enthält die Versionsnummer → der Browser darf sie behalten.
+            [StaticPathConfig(URL_BASE, str(Path(__file__).parent / "frontend"), cache_headers=True)]
         )
         hass.http.register_view(HaStromBackupView())
         hass.data[f"{DOMAIN}_static"] = True
@@ -320,6 +350,25 @@ def ws_get_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"settings": data.settings, "version": VERSION})
 
 
+@websocket_api.websocket_command({vol.Required("type"): "ha_strom/settings/subscribe"})
+@callback
+def ws_subscribe_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Einstellungen liefern und bei jeder Änderung an alle offenen Dashboards schicken."""
+    if (data := _get_data(hass, connection, msg)) is None:
+        return
+
+    @callback
+    def _send(_event: Event | None = None) -> None:
+        current = hass.data.get(DOMAIN, data)
+        connection.send_message(
+            websocket_api.event_message(msg["id"], {"settings": current.settings, "version": VERSION})
+        )
+
+    connection.subscriptions[msg["id"]] = hass.bus.async_listen(EVENT_SETTINGS_UPDATED, _send)
+    connection.send_result(msg["id"])
+    _send()
+
+
 @websocket_api.websocket_command(
     {vol.Required("type"): "ha_strom/settings/save", vol.Required("settings"): dict}
 )
@@ -335,6 +384,67 @@ async def ws_save_settings(hass: HomeAssistant, connection: websocket_api.Active
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
     connection.send_result(msg["id"], {"settings": settings, "version": VERSION})
+
+
+# ------------------------------------------------------------------- Messwerte
+def load_rows(hass: HomeAssistant, ids: set[str], start: float, end: float, period: str) -> dict[str, Any]:
+    """Verbrauch je Stunde bzw. 5 Minuten in kWh, platzsparend als Zahlenreihe (blockierend).
+
+    Je Sensor: t = Beginn des ersten Werts (Unix-Sekunden), v = Werte im festen Abstand
+    (None, wo Home Assistant nichts gespeichert hat), s = letzter Zählerstand in kWh.
+    """
+    step = 300 if period == "5minute" else 3600
+    stats = statistics_during_period(
+        hass,
+        dt_util.utc_from_timestamp(start),
+        dt_util.utc_from_timestamp(end),
+        ids,
+        period,  # type: ignore[arg-type]
+        {"energy": "kWh", "power": "kW"},
+        {"change", "mean", "state"},
+    )
+    out: dict[str, Any] = {}
+    for statistic_id, rows in stats.items():
+        if not rows:
+            continue
+        first = int(rows[0]["start"])
+        values: list[float | None] = []
+        state = None
+        for row in rows:
+            value = row.get("change")
+            if value is None and (mean := row.get("mean")) is not None:
+                value = mean * step / 3600  # Leistung (kW) → Energie im Zeitabschnitt
+            index = round((row["start"] - first) / step)
+            if value is None or index < len(values):
+                continue
+            values.extend([None] * (index - len(values)))
+            values.append(round(value, 5))
+            if (last := row.get("state")) is not None:
+                state = round(last, 5)
+        if values:
+            out[statistic_id] = {"t": first, "v": values, "s": state}
+    return out
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_strom/rows",
+        vol.Required("ids"): vol.All([str], vol.Length(min=1, max=500)),
+        vol.Required("start"): vol.Coerce(float),
+        vol.Required("end"): vol.Coerce(float),
+        vol.Optional("period", default="hour"): vol.In(["hour", "5minute"]),
+    }
+)
+@websocket_api.async_response
+async def ws_rows(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Messwerte aus der Langzeit-Statistik liefern (kompakter als die Standard-Abfrage)."""
+    if msg["end"] <= msg["start"]:
+        connection.send_result(msg["id"], {"rows": {}})
+        return
+    rows = await get_instance(hass).async_add_executor_job(
+        load_rows, hass, set(msg["ids"]), msg["start"], msg["end"], msg["period"]
+    )
+    connection.send_result(msg["id"], {"rows": rows})
 
 
 def _manager(hass: HomeAssistant) -> BackupManager:
